@@ -17,6 +17,7 @@ import { formatPrice, cn } from "@/lib/utils";
 import { formatOrderQuantity } from "@/lib/quantity";
 import { orderLinePrice } from "@/features/cart/savings";
 import { getOrderById, downloadReceipt } from "@/lib/api";
+import { AddEmailPrompt } from "@/features/account/AddEmailPrompt";
 import { useAuthStore } from "@/features/auth/store";
 import { useOrderItemCategorySlugs } from "@/hooks/useOrderItemCategorySlugs";
 import { GoogleCustomerReviewsOptIn } from "@/features/checkout/GoogleCustomerReviewsOptIn";
@@ -68,10 +69,14 @@ export default function OrderConfirmationPage() {
         <p className="text-muted-foreground text-sm mb-1">
           Thank you! We&apos;ve received your order and will start processing shortly.
         </p>
-        <p className="text-xs text-muted-foreground">
-          A confirmation email has been sent to your registered contact.
-        </p>
+        {email && (
+          <p className="text-xs text-muted-foreground">
+            A confirmation email has been sent to your registered contact.
+          </p>
+        )}
       </div>
+
+      <AddEmailPrompt className="mb-6" />
 
       {loading ? (
         <div className="flex justify-center py-12">
