@@ -8,6 +8,7 @@ import { SafeImage } from "@/components/common/SafeImage";
 import { cancelSuccessMessage } from "@/features/account/cancelMessage";
 import { getOrderById, cancelOrder, verifyPayment, downloadReceipt } from "@/lib/api";
 import ItemProofPanel from "./ItemProofPanel";
+import { AddEmailPrompt } from "@/features/account/AddEmailPrompt";
 import { useAuthStore } from "@/features/auth/store";
 import { useOrderItemCategorySlugs } from "@/hooks/useOrderItemCategorySlugs";
 import { OrderStatusTracker } from "@/features/account/OrderStatusTracker";
@@ -210,6 +211,8 @@ export default function OrderDetailPage() {
       <Link href={ROUTES.accountOrders} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
         <ArrowLeft size={14} /> Back to Orders
       </Link>
+
+      <AddEmailPrompt />
 
       {/* ── Pending payment banner ── */}
       {isAwaitingPayment && (

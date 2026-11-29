@@ -196,15 +196,31 @@ export async function completeProfile(
 
 export async function updateProfile(
   token: string,
-  data: { firstName: string; lastName: string; email?: string; avatarUrl?: string }
+  data: { firstName?: string; lastName?: string; email?: string; avatarUrl?: string }
 ): Promise<User> {
-  // REAL API: PATCH /api/v1/auth/me
+  // REAL API: PATCH /api/v1/auth/me — 409 email_in_use, 422 malformed email, 429 rate limited (10/hour)
   const res = await apiFetch<BackendUser>(`${AUTH}/me`, {
     method: "PATCH",
     headers: { Authorization: `Bearer ${token}` },
     body: JSON.stringify(data),
   });
   return mapUser(res);
+}
+
+export const ADD_EMAIL_MESSAGES = {
+  inUse: "This email can't be used. Try a different one.",
+  rateLimited: "Too many attempts. Please try again later.",
+  invalid: "Enter a valid email address.",
+  generic: "We couldn't save your email right now. Please try again.",
+} as const;
+
+export function addEmailErrorMessage(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.code === "email_in_use" || err.status === 409) return err.message || ADD_EMAIL_MESSAGES.inUse;
+    if (err.status === 429) return ADD_EMAIL_MESSAGES.rateLimited;
+    if (err.status === 422) return ADD_EMAIL_MESSAGES.invalid;
+  }
+  return ADD_EMAIL_MESSAGES.generic;
 }
 
 export async function getMe(token: string): Promise<User | null> {

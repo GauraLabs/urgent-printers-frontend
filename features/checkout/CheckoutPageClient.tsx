@@ -28,6 +28,7 @@ import {
 } from "./verifyOutcome";
 import { showPersonalisationError, describePersonalisationError, type PersonalisationNotice } from "@/features/cart/personalisationToast";
 import { trackConnectivity } from "@/features/site-status/trackConnectivity";
+import { AddEmailPrompt, type SavePendingEmail } from "@/features/account/AddEmailPrompt";
 import { ROUTES } from "@/lib/constants/routes";
 import { RAZORPAY_THEME_COLOR } from "@/lib/constants/payment";
 import { loadRazorpay } from "@/lib/razorpay";
@@ -274,6 +275,7 @@ export function CheckoutPageClient({ siteStatus }: CheckoutPageClientProps) {
   const idempotencyRef = useRef<{ key: string; fingerprint: string } | null>(null);
   // Synchronous guard: state updates are async, so a double tap could otherwise start two attempts.
   const inFlightRef = useRef(false);
+  const savePendingEmailRef = useRef<SavePendingEmail | null>(null);
 
   function release(keepKey = false) {
     if (!keepKey) idempotencyRef.current = null;
@@ -306,6 +308,9 @@ export function CheckoutPageClient({ siteStatus }: CheckoutPageClientProps) {
         release();
         return;
       }
+
+      // Best-effort and time-boxed; never blocks or fails the order (COD and online share this path).
+      await savePendingEmailRef.current?.();
 
       // The disabled CTA is a UX nicety only — this call still goes to the
       // real API, so a halted incident (503, error_code "orders_halted")
@@ -550,6 +555,8 @@ export function CheckoutPageClient({ siteStatus }: CheckoutPageClientProps) {
   return (
     <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <h1 className="font-heading font-bold text-2xl mb-6">Checkout</h1>
+
+      <AddEmailPrompt className="mb-6" savePendingRef={savePendingEmailRef} />
 
       <Card className="mb-8 rounded-2xl p-4">
         <CheckoutStepper currentStep={step} />
