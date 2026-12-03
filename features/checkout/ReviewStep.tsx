@@ -30,6 +30,9 @@ interface ReviewStepProps {
   previewError: string | null;
   onPlaceOrder: () => Promise<void>;
   onBack: () => void;
+  offerWhatsapp?: boolean;
+  whatsappRequested?: boolean;
+  onWhatsappChange?: (value: boolean) => void;
   isPlacing: boolean;
   ordersHalted: boolean;
   haltMessage: string | null;
@@ -49,6 +52,7 @@ export function ReviewStep({
   items, address, paymentMethod,
   preview, previewLoading, previewError,
   onPlaceOrder, onBack, isPlacing,
+  offerWhatsapp, whatsappRequested, onWhatsappChange,
   ordersHalted, haltMessage, priceNotice, personalisationNotice, onRetryPreview,
 }: ReviewStepProps) {
   const appliedCoupon = useCartStore((s) => s.appliedCoupon);
@@ -270,6 +274,23 @@ export function ReviewStep({
           </div>
 
           <SavingsSummary savings={savings} />
+
+          {offerWhatsapp && (
+            <label className="flex items-start gap-3 text-sm cursor-pointer">
+              <input
+                type="checkbox"
+                className="accent-primary w-4 h-4 mt-0.5 rounded shrink-0"
+                checked={Boolean(whatsappRequested)}
+                onChange={(event) => onWhatsappChange?.(event.target.checked)}
+              />
+              <span>
+                <span className="font-medium">Send me order updates from Urgent Printers on WhatsApp</span>
+                <span className="block text-xs text-muted-foreground mt-0.5">
+                  You can turn this off anytime in your profile, or reply STOP.
+                </span>
+              </span>
+            </label>
+          )}
 
           {/* Payment instruction — COD */}
           {paymentMethod === "cod" && (

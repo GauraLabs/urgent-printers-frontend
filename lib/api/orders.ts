@@ -394,6 +394,7 @@ export function buildOrderBody(data: CreateOrderRequest) {
       country:     data.shippingAddress.country,
     },
     payment_method: data.paymentMethod,
+    ...(data.whatsappOptIn && { whatsapp_opt_in: true }),
     coupon_code:    data.couponCode ?? null,
     ...(data.expectedTotal !== undefined && { expected_total: data.expectedTotal }),
   };
