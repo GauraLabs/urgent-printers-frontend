@@ -12,6 +12,7 @@ import { useCartStore } from "@/features/cart/store";
 import { useAuthStore } from "@/features/auth/store";
 import { ApiError, NetworkError, ResponseHandlingError } from "@/lib/api/client";
 import { getPreviousPaymentInfo } from "@/lib/api/orders";
+import { getMe } from "@/lib/api/auth";
 import { createOrder, previewOrder, verifyPayment, getOrderById, isPriceChangedError, isQuantityLimitError, isCodUnavailableError, getCart, getSiteStatus } from "@/lib/api";
 import { revalidateAppliedCoupon } from "@/features/cart/couponRevalidation";
 import { buildClientPricing } from "./clientPricing";
@@ -67,6 +68,10 @@ export function CheckoutPageClient({ siteStatus }: CheckoutPageClientProps) {
   const [step,           setStep]           = useState<CheckoutStep>(1);
   const [address,        setAddress]        = useState<PartialAddress | null>(null);
   const [paymentMethod,  setPaymentMethod]  = useState<PaymentMethod>("online");
+  const accountPhone = useAuthStore((s) => s.user?.phone);
+  const whatsappEnabled = useAuthStore((s) => s.user?.whatsappOptIn);
+  const whatsappOptedOutAt = useAuthStore((s) => s.user?.whatsappOptedOutAt);
+  const [whatsappRequested, setWhatsappRequested] = useState(false);
   const [isPlacing,      setIsPlacing]      = useState(false);
   const [preview,        setPreview]        = useState<OrderPreview | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -249,6 +254,14 @@ export function CheckoutPageClient({ siteStatus }: CheckoutPageClientProps) {
     router.push(ROUTES.cart);
   }
 
+  // Checkout recorded the opt-in server-side; pull the user so the stale store can't later revoke it.
+  function refreshConsent(token: string) {
+    void getMe(token).then((fresh) => {
+      const current = useAuthStore.getState().user;
+      if (fresh) useAuthStore.getState().setUser({ ...fresh, phone: current?.phone }, token);
+    });
+  }
+
   function finishOrder(orderId: string) {
     clearCart();
     setAppliedCoupon(null);
@@ -319,9 +332,11 @@ export function CheckoutPageClient({ siteStatus }: CheckoutPageClientProps) {
       // price_changed and creates nothing, so we re-preview and ask again.
       const orderRequest: CreateOrderRequest = {
         ...buildRequest(address),
+        ...(accountPhone && !whatsappEnabled && whatsappRequested && { whatsappOptIn: true }),
         ...(preview && { expectedTotal: preview.pricing.totalAmount }),
       };
       const fingerprint = JSON.stringify(orderRequest);
+      const sentWhatsappOptIn = orderRequest.whatsappOptIn === true;
       if (idempotencyRef.current?.fingerprint !== fingerprint) {
         idempotencyRef.current = { key: newIdempotencyKey(), fingerprint };
       }
@@ -381,6 +396,8 @@ export function CheckoutPageClient({ siteStatus }: CheckoutPageClientProps) {
         release(true);
         return;
       }
+
+      if (sentWhatsappOptIn) refreshConsent(token);
 
       // ── COD: no payment gateway needed ──────────────────────────────────────
       if (paymentMethod === "cod") {
@@ -578,6 +595,9 @@ export function CheckoutPageClient({ siteStatus }: CheckoutPageClientProps) {
           previewLoading={previewLoading}
           previewError={previewError}
           onPlaceOrder={handlePlaceOrder}
+          offerWhatsapp={Boolean(accountPhone && !whatsappEnabled && !whatsappOptedOutAt)}
+          whatsappRequested={whatsappRequested}
+          onWhatsappChange={setWhatsappRequested}
           onBack={() => { setServerCodBlock(null); setStep(2); }}
           isPlacing={isPlacing}
           ordersHalted={siteStatus.orders_halted}

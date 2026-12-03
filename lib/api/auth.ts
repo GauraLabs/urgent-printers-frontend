@@ -18,6 +18,9 @@ interface BackendUser {
   createdAt: string;
   hasPassword?: boolean;
   googleLinked?: boolean;
+  whatsappOptIn?: boolean;
+  whatsappOptInAt?: string | null;
+  whatsappOptedOutAt?: string | null;
   has_password?: boolean;
   google_linked?: boolean;
 }
@@ -39,6 +42,9 @@ function mapUser(u: BackendUser): User {
     createdAt: u.createdAt,
     hasPassword: u.hasPassword ?? u.has_password,
     googleLinked: u.googleLinked ?? u.google_linked,
+    whatsappOptIn: u.whatsappOptIn,
+    whatsappOptInAt: u.whatsappOptInAt,
+    whatsappOptedOutAt: u.whatsappOptedOutAt,
   };
 }
 
@@ -196,7 +202,7 @@ export async function completeProfile(
 
 export async function updateProfile(
   token: string,
-  data: { firstName?: string; lastName?: string; email?: string; avatarUrl?: string }
+  data: { firstName?: string; lastName?: string; email?: string; avatarUrl?: string; whatsappOptIn?: boolean; whatsappOptInSource?: "order_confirmation" }
 ): Promise<User> {
   // REAL API: PATCH /api/v1/auth/me — 409 email_in_use, 422 malformed email, 429 rate limited (10/hour)
   const res = await apiFetch<BackendUser>(`${AUTH}/me`, {
@@ -221,6 +227,20 @@ export function addEmailErrorMessage(err: unknown): string {
     if (err.status === 422) return ADD_EMAIL_MESSAGES.invalid;
   }
   return ADD_EMAIL_MESSAGES.generic;
+}
+
+export const WHATSAPP_MESSAGES = {
+  phoneRequired: "Add and verify a phone number to get WhatsApp updates.",
+  rateLimited: "Too many changes. Please wait a bit and try again.",
+  generic: "We couldn't update your WhatsApp preference. Please try again.",
+} as const;
+
+export function whatsappOptInErrorMessage(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.status === 422 && err.code === "whatsapp_phone_required") return WHATSAPP_MESSAGES.phoneRequired;
+    if (err.status === 429) return WHATSAPP_MESSAGES.rateLimited;
+  }
+  return WHATSAPP_MESSAGES.generic;
 }
 
 export async function getMe(token: string): Promise<User | null> {

@@ -265,6 +265,9 @@ export interface User {
   // Undefined when the backend predates password/Google linking; treat as unknown.
   hasPassword?: boolean;
   googleLinked?: boolean;
+  whatsappOptIn?: boolean;
+  whatsappOptInAt?: string | null;
+  whatsappOptedOutAt?: string | null;
 }
 
 export interface AuthState {
@@ -349,6 +352,7 @@ export interface CreateOrderAddress {
 }
 
 export interface CreateOrderRequest {
+  whatsappOptIn?: true;
   items: CreateOrderItem[];
   shippingAddress: CreateOrderAddress;
   paymentMethod: "cod" | "online";

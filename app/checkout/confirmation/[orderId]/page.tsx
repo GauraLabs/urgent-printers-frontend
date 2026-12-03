@@ -18,6 +18,7 @@ import { formatOrderQuantity } from "@/lib/quantity";
 import { orderLinePrice } from "@/features/cart/savings";
 import { getOrderById, downloadReceipt } from "@/lib/api";
 import { AddEmailPrompt } from "@/features/account/AddEmailPrompt";
+import { WhatsAppOptInCard } from "@/features/checkout/WhatsAppOptInCard";
 import { useAuthStore } from "@/features/auth/store";
 import { useOrderItemCategorySlugs } from "@/hooks/useOrderItemCategorySlugs";
 import { GoogleCustomerReviewsOptIn } from "@/features/checkout/GoogleCustomerReviewsOptIn";
@@ -252,6 +253,8 @@ export default function OrderConfirmationPage() {
             Our team will review your artwork and begin printing. You&apos;ll receive updates at each stage —
             Confirmed → Printing → Shipped → Delivered.
           </div>
+
+          <WhatsAppOptInCard className="mb-6" />
 
           <GoogleCustomerReviewsOptIn
             config={buildGcrConfig(order, email, process.env.NEXT_PUBLIC_GCR_MERCHANT_ID)}

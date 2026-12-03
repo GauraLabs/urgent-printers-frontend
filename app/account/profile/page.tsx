@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -11,7 +11,7 @@ import { Separator } from "@/components/ui/separator";
 import { PasswordSection } from "@/features/account/PasswordSection";
 import { GoogleLinkSection } from "@/features/account/GoogleLinkSection";
 import { useAuthStore } from "@/features/auth/store";
-import { updateProfile } from "@/lib/api/auth";
+import { updateProfile, whatsappOptInErrorMessage } from "@/lib/api/auth";
 import { cn } from "@/lib/utils";
 
 const schema = z.object({
@@ -19,6 +19,7 @@ const schema = z.object({
   lastName:  z.string().min(1, "Last name required"),
   email:     z.string().email("Enter a valid email").optional().or(z.literal("")),
   phone:     z.string().optional(),
+  whatsappOptIn: z.boolean(),
 });
 type FormValues = z.infer<typeof schema>;
 
@@ -28,13 +29,16 @@ export default function ProfilePage() {
   const token = useAuthStore((s) => s.token);
   const isHydrated = useAuthStore((s) => s._isHydrated);
 
-  const { register, handleSubmit, reset, formState: { errors, isSubmitting, isDirty } } = useForm<FormValues>({
+  const [whatsappError, setWhatsappError] = useState<string | null>(null);
+
+  const { register, handleSubmit, reset, setValue, formState: { errors, isSubmitting, isDirty, dirtyFields } } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       firstName: user?.firstName ?? "",
       lastName:  user?.lastName  ?? "",
       email:     user?.email     ?? "",
       phone:     user?.phone?.replace("+91 ", "") ?? "",
+      whatsappOptIn: user?.whatsappOptIn ?? false,
     },
   });
 
@@ -47,21 +51,41 @@ export default function ProfilePage() {
       lastName:  user.lastName  ?? "",
       email:     user.email     ?? "",
       phone:     user.phone?.replace("+91 ", "") ?? "",
+      whatsappOptIn: user.whatsappOptIn ?? false,
     });
   }, [isHydrated, user, isDirty, reset]);
 
+  // Edits in progress block the effect above, so keep the consent checkbox in step with the server
+  // when it changes underneath the form (e.g. checkout just recorded an opt-in).
+  const serverOptIn = user?.whatsappOptIn ?? false;
+  useEffect(() => {
+    if (!isHydrated) return;
+    setValue("whatsappOptIn", serverOptIn, { shouldDirty: false });
+  }, [isHydrated, serverOptIn, setValue]);
+
   async function onSubmit(data: FormValues) {
     if (!token) return;
+    setWhatsappError(null);
+    // Only send consent when the user actually toggled it; a stale store value must never revoke it.
+    const optInChanged = Boolean(user?.phone) && dirtyFields.whatsappOptIn === true;
     try {
       const updated = await updateProfile(token, {
         firstName: data.firstName,
         lastName: data.lastName,
         email: data.email || undefined,
+        ...(optInChanged && { whatsappOptIn: data.whatsappOptIn }),
       });
       setUser({ ...updated, phone: user?.phone }, token);
-      reset(data);
+      reset({ ...data, whatsappOptIn: updated.whatsappOptIn ?? data.whatsappOptIn });
       toast.success("Profile updated.");
     } catch (err) {
+      if (optInChanged) {
+        setValue("whatsappOptIn", user?.whatsappOptIn ?? false, { shouldDirty: false });
+        const message = whatsappOptInErrorMessage(err);
+        setWhatsappError(message);
+        toast.error(message);
+        return;
+      }
       toast.error(err instanceof Error ? err.message : "Failed to update profile.");
     }
   }
@@ -96,6 +120,23 @@ export default function ProfilePage() {
         </div>
         <FormField label="Email address" type="email" error={errors.email?.message} hint="Used for order notifications and receipts." {...register("email")} />
         <FormField label="Mobile number" type="tel" readOnly hint="Your verified mobile number can't be changed here. Contact support to update it." {...register("phone")} />
+
+        {user?.phone && (
+          <div>
+            <label className="flex items-start gap-3 text-sm cursor-pointer">
+              <input
+                type="checkbox"
+                className="accent-primary w-4 h-4 mt-0.5 rounded shrink-0"
+                aria-describedby={whatsappError ? "whatsapp-error" : undefined}
+                {...register("whatsappOptIn", { onChange: () => setWhatsappError(null) })}
+              />
+              <span>Receive order, proof, and delivery updates from Urgent Printers on WhatsApp.</span>
+            </label>
+            {whatsappError && (
+              <p id="whatsapp-error" role="alert" className="text-xs text-destructive mt-1.5 ml-7">{whatsappError}</p>
+            )}
+          </div>
+        )}
 
         <button
           type="submit"
