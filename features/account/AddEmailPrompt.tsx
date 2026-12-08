@@ -130,7 +130,7 @@ export function AddEmailPrompt({ className, savePendingRef }: AddEmailPromptProp
           disabled={saving || value.trim() === ""}
           className={cn(
             "flex items-center justify-center gap-2 h-10 px-5 rounded-xl text-sm font-semibold sm:mt-[1.625rem]",
-            "bg-brand-orange hover:bg-brand-orange/90 text-brand-orange-foreground",
+            "border border-border bg-background hover:bg-muted text-foreground",
             "disabled:opacity-50 disabled:cursor-not-allowed transition-all"
           )}
         >

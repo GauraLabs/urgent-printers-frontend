@@ -112,6 +112,11 @@ function toSyncItem(item: CartItem): BackendCartItem {
   };
 }
 
+/** What a sync would send: two carts with the same key leave the server cart identical. */
+export function cartSyncKey(items: CartItem[]): string {
+  return JSON.stringify(items.map(toSyncItem));
+}
+
 // ─── API functions ────────────────────────────────────────────────────────────
 
 export async function getCart(token: string): Promise<CartItem[]> {

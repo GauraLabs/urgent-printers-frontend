@@ -13,12 +13,15 @@ export function isBottomNavHidden(pathname: string): boolean {
   return PDP_RE.test(pathname) || pathname === "/cart" || pathname.startsWith("/cart/") || pathname.startsWith("/checkout");
 }
 
-/** Mobile bottom clearance the page needs: tab bar, the PDP's sticky bar, or nothing. */
-export type BottomInset = "nav" | "sticky" | "none";
+/** Mobile bottom clearance the page needs: tab bar, the PDP's sticky bar, the cart/checkout CTA bar (sized by --sticky-cta-h), or nothing. */
+export type BottomInset = "nav" | "sticky" | "cta" | "none";
+
+const CTA_BAR_RE = /^\/(cart|checkout)\/?$/;
 
 export function getBottomInset(pathname: string): BottomInset {
   if (!isBottomNavHidden(pathname)) return "nav";
-  return PDP_RE.test(pathname) ? "sticky" : "none";
+  if (PDP_RE.test(pathname)) return "sticky";
+  return CTA_BAR_RE.test(pathname) ? "cta" : "none";
 }
 
 export function useBottomInset(): BottomInset {

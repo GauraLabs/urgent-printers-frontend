@@ -5,10 +5,11 @@ import { toast } from "sonner";
 import { useAuthStore } from "@/features/auth/store";
 import { useCartStore } from "./store";
 import { getCart, syncCart } from "@/lib/api";
+import { cartSyncKey } from "@/lib/api/cart";
 import { trackConnectivity } from "@/features/site-status/trackConnectivity";
 import { correctionMessage } from "./corrections";
 import { loadLineRates } from "./rateResolver";
-import { cartSignature, revalidateAppliedCoupon } from "./couponRevalidation";
+import { cartSignature, couponCheckWaitMs, revalidateAppliedCoupon } from "./couponRevalidation";
 import type { CartItem } from "@/types";
 
 // Local wins on conflict — guest's latest intent takes priority over an old server item
@@ -52,6 +53,9 @@ export function CartSyncProvider({ children }: { children: React.ReactNode }) {
 
   // Track whether we've done the login merge this session (reset on logout)
   const mergedRef = useRef(false);
+  // What the server cart is known to hold (or is being sent): a sync that would repeat it is skipped, so no
+  // chain of store updates (corrections, repricing, merge) can ever turn into a loop of identical syncs.
+  const lastSentKeyRef = useRef<string | null>(null);
 
   // ── Login merge: fires once per session when both isAuthenticated + token are ready ──
   useEffect(() => {
@@ -59,6 +63,7 @@ export function CartSyncProvider({ children }: { children: React.ReactNode }) {
 
     if (!isAuthenticated || !token) {
       mergedRef.current = false; // reset on logout so next login re-merges
+      lastSentKeyRef.current = null;
       return;
     }
 
@@ -73,13 +78,17 @@ export function CartSyncProvider({ children }: { children: React.ReactNode }) {
 
         if (serverItems.length === 0) {
           // Nothing on server — push local cart up (handles first login + page refresh)
-          if (localItems.length > 0) announceCorrections(await trackConnectivity(syncCart(localItems, token)));
+          if (localItems.length > 0) {
+            lastSentKeyRef.current = cartSyncKey(localItems);
+            announceCorrections(await trackConnectivity(syncCart(localItems, token)));
+          }
           return;
         }
 
         if (localItems.length === 0) {
           // Nothing local — restore from server (e.g. different device)
           setItems(serverItems);
+          lastSentKeyRef.current = cartSyncKey(useCartStore.getState().items);
           toastCorrected(serverItems.filter((i) => i.quantityCorrected));
           return;
         }
@@ -90,6 +99,7 @@ export function CartSyncProvider({ children }: { children: React.ReactNode }) {
         setItems(merged);
         const localIds = new Set(localItems.map((l) => l.cartItemId));
         toastCorrected(serverItems.filter((i) => i.quantityCorrected && !localIds.has(i.cartItemId)));
+        lastSentKeyRef.current = cartSyncKey(merged);
         const synced = await trackConnectivity(syncCart(merged, token));
         if (useAuthStore.getState().token !== token) return;
         announceCorrections(synced);
@@ -102,6 +112,7 @@ export function CartSyncProvider({ children }: { children: React.ReactNode }) {
         }
       } catch {
         // Silent — cart sync is non-critical; user can still shop
+        lastSentKeyRef.current = null;
       }
     })();
   }, [isAuthenticated, token, _isHydrated, setItems]);
@@ -126,12 +137,18 @@ export function CartSyncProvider({ children }: { children: React.ReactNode }) {
     const auth = useAuthStore.getState().isAuthenticated;
     dirtyRef.current = false;
     if (!auth || !t) return;
-    void trackConnectivity(syncCart(useCartStore.getState().items, t, { keepalive }))
+    const items = useCartStore.getState().items;
+    const key = cartSyncKey(items);
+    if (key === lastSentKeyRef.current) return;
+    lastSentKeyRef.current = key;
+    void trackConnectivity(syncCart(items, t, { keepalive }))
       .then((lines) => {
         useCartStore.getState().clearPendingRemovals();
         announceCorrections(lines);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (lastSentKeyRef.current === key) lastSentKeyRef.current = null;
+      });
   }, []);
 
   useEffect(() => {
@@ -177,7 +194,7 @@ export function CartSyncProvider({ children }: { children: React.ReactNode }) {
       timer = setTimeout(async () => {
         const result = await revalidateAppliedCoupon(tokenRef.current ?? undefined);
         if (!cancelled && result === "kept" && attempt < COUPON_RETRY_DELAYS_MS.length) run(attempt + 1);
-      }, attempt === 0 ? COUPON_DEBOUNCE_MS : COUPON_RETRY_DELAYS_MS[attempt - 1]);
+      }, Math.max(attempt === 0 ? COUPON_DEBOUNCE_MS : COUPON_RETRY_DELAYS_MS[attempt - 1], couponCheckWaitMs()));
     };
     run(0);
     return () => {

@@ -14,6 +14,7 @@ export interface BackendCouponResponse {
   max_discount_amount: number | null;
   message: string;   // always present; show directly in UI
   applies_to_discounted_items?: boolean;
+  discount_capped?: boolean;
   eligible_item_ids?: (string | number)[] | null;
   eligible_line_indexes?: number[] | null;
   error_code?: string | null;
@@ -59,6 +60,7 @@ export function mapCoupon(data: BackendCouponResponse): AppliedCoupon {
     description:   data.description,
     message:       data.message,
     appliesToDiscountedItems: data.applies_to_discounted_items,
+    ...(data.discount_capped && { discountCapped: true }),
     ...(data.min_order_amount != null && { minOrderAmount: data.min_order_amount }),
     ...(data.eligible_item_ids && { eligibleItemIds: data.eligible_item_ids.map(String) }),
     ...(data.eligible_line_indexes && { eligibleLineIndexes: data.eligible_line_indexes }),

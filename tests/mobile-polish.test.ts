@@ -30,8 +30,9 @@ describe("bottom nav visibility by route", () => {
   it("reserves the right bottom inset", () => {
     expect(getBottomInset("/")).toBe("nav");
     expect(getBottomInset("/products/a/b")).toBe("sticky");
-    expect(getBottomInset("/cart")).toBe("none");
-    expect(getBottomInset("/checkout")).toBe("none");
+    expect(getBottomInset("/cart")).toBe("cta");
+    expect(getBottomInset("/checkout")).toBe("cta");
+    expect(getBottomInset("/checkout/confirmation/42")).toBe("none");
   });
 });
 

@@ -61,6 +61,7 @@ The auth store also has `_isHydrated` / `_setHydrated` via `onRehydrateStorage` 
 - **Border radius base:** `0.75rem` (modern, rounded)
 - **Status badges:** use `lib/constants/order-status.ts` (`ORDER_STATUS_COLORS`) and `Badge` `success`/`sale` variants — both token-based, never raw Tailwind colors (e.g. `bg-blue-100`)
 - **Razorpay theme color:** `lib/constants/payment.ts` → `RAZORPAY_THEME_COLOR` (hex, kept in sync with `--primary`; Razorpay SDK can't parse `oklch()`)
+- **Payment failures are handled inline, never by sending people to My Orders:** all Razorpay opening, dismissal, verify-retry and uncertain-outcome checking goes through `features/payments/useOrderPayment` (checkout and `/account/orders/[id]` share it). `payment.failed` is deliberately not registered (Razorpay retries in-window); only dismiss or success acts. Pending state persists in sessionStorage per user (`pendingPayment.ts`) and is cleared on logout.
 - **Hero sparkles:** `features/home/HeroSparkles.tsx` — `@react-three/fiber`/`drei` `<Sparkles>`, lazy-loaded via `next/dynamic(..., { ssr: false })`, desktop-only + `prefers-reduced-motion`-gated, mounted 1.5s after initial paint (227KB gzip chunk, never in initial HTML)
 
 ## API layer pattern

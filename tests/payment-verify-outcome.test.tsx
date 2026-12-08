@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ApiError } from "@/lib/api/client";
+import { ApiError, NetworkError } from "@/lib/api/client";
 import { mapCartItem } from "@/lib/api/cart";
 import { mapOrderDetail, mapPreview, isPriceChangedError } from "@/lib/api/orders";
-import { classifyVerifyError, pollUntilPaid } from "@/features/checkout/verifyOutcome";
+import { classifyVerifyError } from "@/features/checkout/verifyOutcome";
+import { checkTiming } from "@/features/payments/useOrderPayment";
 import { cancelSuccessMessage } from "@/features/account/cancelMessage";
 import { cartItemOnSale, orderOnSale, previewRepriced } from "./fixtures/mrp-contract";
 
@@ -18,15 +19,11 @@ const replace = vi.hoisted(() => vi.fn());
 const loadRazorpay = vi.hoisted(() => vi.fn());
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }));
 
-vi.mock("@/lib/api", () => ({ ...api, isPriceChangedError, isQuantityLimitError: () => false, isCodUnavailableError: () => false, getCart: vi.fn(), getSiteStatus: vi.fn() }));
+vi.mock("@/lib/api", () => ({ ...api, getOrderOrGone: async (...a: unknown[]) => (await (api.getOrderById as (...x: unknown[]) => unknown)(...a)) ?? null, isPriceChangedError, isQuantityLimitError: () => false, isCodUnavailableError: () => false, getCart: vi.fn(), getSiteStatus: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("@/lib/razorpay", () => ({ loadRazorpay }));
 vi.mock("@/features/site-status/trackConnectivity", () => ({ trackConnectivity: <T,>(p: Promise<T>) => p }));
-vi.mock("@/features/checkout/verifyOutcome", async (orig) => {
-  const mod = await orig<typeof import("@/features/checkout/verifyOutcome")>();
-  return { ...mod, pollUntilPaid: (f: () => Promise<string | null>) => mod.pollUntilPaid(f, 2, 0) };
-});
 vi.mock("@/features/checkout/AddressStep", () => ({
   AddressStep: ({ onNext }: { onNext: (a: unknown) => void }) => (
     <button onClick={() => onNext({ label: "Home", fullName: "A", phone: "1", line1: "x", city: "c", state: "s", postalCode: "1", country: "IN" })}>address-next</button>
@@ -82,17 +79,7 @@ describe("classifyVerifyError", () => {
     expect(classifyVerifyError(new ApiError("x", 409, "payment_amount_mismatch"))).toBe("amount_mismatch");
     expect(classifyVerifyError(new ApiError("x", 400, "invalid_signature"))).toBe("failed");
     expect(classifyVerifyError(new Error("boom"))).toBe("failed");
-  });
-});
-
-describe("pollUntilPaid", () => {
-  it("stops once paid and is capped otherwise (test wrapper caps at 2 attempts, 0ms)", async () => {
-    const paidSecond = vi.fn().mockResolvedValueOnce("pending").mockResolvedValueOnce("paid");
-    expect(await pollUntilPaid(paidSecond)).toBe(true);
-    expect(paidSecond).toHaveBeenCalledTimes(2);
-    const never = vi.fn().mockRejectedValue(new Error("net"));
-    expect(await pollUntilPaid(never)).toBe(false);
-    expect(never).toHaveBeenCalledTimes(2);
+    expect(classifyVerifyError(new ApiError("x", 409, "payment_refund_pending"))).toBe("refund_pending");
   });
 });
 
@@ -108,35 +95,67 @@ describe("checkout verify failure handling", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     delete window.Razorpay;
+    checkTiming.intervalMs = 5;
+    checkTiming.windowMs = 60;
     useCartStore.setState({ items: [mapCartItem(cartItemOnSale)], appliedCoupon: null });
     useAuthStore.setState({ token: "tok" });
     api.previewOrder.mockResolvedValue(matching);
-    api.getOrderById.mockResolvedValue({ paymentStatus: "pending" });
+    api.getOrderById.mockResolvedValue({ paymentStatus: "pending", status: "placed" });
   });
-  afterEach(() => delete window.Razorpay);
+  afterEach(() => {
+    delete window.Razorpay;
+    checkTiming.intervalMs = 3000;
+    checkTiming.windowMs = 120_000;
+  });
 
-  it("payment_not_captured shows a friendly non-error message and routes to the order", async () => {
+  it("payment_not_captured shows 'Checking your payment…', locks Pay, and does not leave the page", async () => {
     await payAndVerifyFails(new ApiError("not captured", 409, "payment_not_captured"));
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/account/orders/10"));
-    expect(toast).toHaveBeenCalledWith(expect.stringContaining("we're confirming your order"), expect.anything());
+    expect(await screen.findByText("Checking your payment…")).toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
-    expect(api.getOrderById).toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /Checking payment/ })).toBeDisabled();
+    expect(useCartStore.getState().items).toHaveLength(1);
   });
 
-  it("payment_verification_unavailable gets the same treatment", async () => {
+  it("payment_verification_unavailable and a network error get the same treatment, and verify is retried with the same payload", async () => {
     await payAndVerifyFails(new ApiError("down", 503, "payment_verification_unavailable"));
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/account/orders/10"));
-    expect(toast.error).not.toHaveBeenCalled();
+    expect(await screen.findByText("Checking your payment…")).toBeInTheDocument();
+    await waitFor(() => expect(api.verifyPayment.mock.calls.length).toBeGreaterThan(1));
+    for (const call of api.verifyPayment.mock.calls) {
+      expect(call[1]).toEqual({ razorpay_order_id: "o", razorpay_payment_id: "p", razorpay_signature: "s" });
+    }
+    expect(classifyVerifyError(new NetworkError("offline"))).toBe("uncertain");
+    expect(classifyVerifyError(new ApiError("x", 502))).toBe("uncertain");
   });
 
-  it("goes to the confirmation page when polling sees the order paid", async () => {
-    api.getOrderById.mockResolvedValue({ paymentStatus: "paid" });
+  it("goes to the confirmation page once polling sees the order paid, clearing the cart", async () => {
+    api.getOrderById.mockResolvedValue({ paymentStatus: "paid", status: "confirmed" });
     await payAndVerifyFails(new ApiError("not captured", 409, "payment_not_captured"));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/checkout/confirmation/10"));
     expect(toast.success).toHaveBeenCalled();
+    expect(useCartStore.getState().items).toHaveLength(0);
   });
 
-  it("payment_amount_mismatch is a real error naming the order", async () => {
+  it("a verify retry that succeeds settles as paid", async () => {
+    api.verifyPayment.mockRejectedValueOnce(new ApiError("down", 503, "payment_verification_unavailable")).mockResolvedValue(undefined);
+    await payAndVerifyFails(new ApiError("down", 503, "payment_verification_unavailable"));
+    api.verifyPayment.mockReset().mockResolvedValue(undefined);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/checkout/confirmation/10"));
+  });
+
+  it("after the checking window it says 'Still checking', offers Check again and contact, and still never unlocks Pay", async () => {
+    await payAndVerifyFails(new ApiError("not captured", 409, "payment_not_captured"));
+    expect(await screen.findByText("Still checking")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Check again" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Contact us" })).toHaveAttribute("href", "/contact");
+    expect(screen.getByRole("button", { name: /Checking payment/ })).toBeDisabled();
+    expect(replace).not.toHaveBeenCalled();
+    api.getOrderById.mockResolvedValue({ paymentStatus: "paid", status: "confirmed" });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Check again" }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/checkout/confirmation/10"));
+  });
+
+  it("payment_amount_mismatch is a real error naming the order, and keeps Pay locked", async () => {
     await payAndVerifyFails(new ApiError("mismatch", 409, "payment_amount_mismatch"));
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
@@ -145,6 +164,7 @@ describe("checkout verify failure handling", () => {
       )
     );
     expect(replace).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /Checking payment/ })).toBeDisabled();
   });
 
   it("unknown failures keep the contact-support message", async () => {
@@ -155,5 +175,61 @@ describe("checkout verify failure handling", () => {
         expect.anything()
       )
     );
+  });
+});
+
+describe("payment_refund_pending (the server's own reason: expired order, duplicate payment, ...)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    delete window.Razorpay;
+    checkTiming.intervalMs = 5;
+    checkTiming.windowMs = 60;
+    useCartStore.setState({ items: [mapCartItem(cartItemOnSale)], appliedCoupon: null });
+    useAuthStore.setState({ token: "tok" });
+    api.previewOrder.mockResolvedValue(matching);
+    api.getOrderById.mockResolvedValue({ paymentStatus: "pending", status: "placed" });
+  });
+  afterEach(() => {
+    delete window.Razorpay;
+    checkTiming.intervalMs = 3000;
+    checkTiming.windowMs = 120_000;
+  });
+  const refundErr = (message = "This payment duplicates an order you already paid for, so it will be refunded in full.") =>
+    new ApiError(message, 409, "payment_refund_pending");
+
+  it("shows the server's message persistently, goes to the order page, keeps the cart, never says placed", async () => {
+    await payAndVerifyFails(refundErr());
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/account/orders/10"));
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("duplicates an order you already paid for"), expect.objectContaining({ duration: Infinity }));
+    expect(toast.error).not.toHaveBeenCalledWith(expect.stringMatching(/expired/), expect.anything());
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalledWith("/checkout/confirmation/10");
+    expect(useCartStore.getState().items).toHaveLength(1);
+  });
+
+  it("falls back to a neutral message when the server sends none", async () => {
+    await payAndVerifyFails(new ApiError("API 409: /orders/10/payment/verify", 409, "payment_refund_pending"));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/refunded in full/), expect.objectContaining({ duration: Infinity })));
+  });
+
+  it("releases the idempotency key: paying again is a fresh order request", async () => {
+    await payAndVerifyFails(refundErr());
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/account/orders/10"));
+    const user = userEvent.setup();
+    const btn = await screen.findByRole("button", { name: /Place Order|Pay/ });
+    await waitFor(() => expect(btn).toBeEnabled());
+    await user.click(btn);
+    await waitFor(() => expect(api.createOrder).toHaveBeenCalledTimes(2));
+    const keys = api.createOrder.mock.calls.map((c) => c[2].idempotencyKey);
+    expect(keys[0]).not.toBe(keys[1]);
+  });
+
+  it("a refund seen while checking gets the same treatment", async () => {
+    api.getOrderById.mockResolvedValue({ paymentStatus: "refund_pending", status: "cancelled" });
+    await payAndVerifyFails(new ApiError("not captured", 409, "payment_not_captured"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/account/orders/10"));
+    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/refunded in full/), expect.objectContaining({ duration: Infinity }));
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(useCartStore.getState().items).toHaveLength(1);
   });
 });

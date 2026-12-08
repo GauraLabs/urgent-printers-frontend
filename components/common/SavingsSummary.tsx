@@ -26,11 +26,13 @@ interface SavingsSummaryProps {
   savings: Savings;
   className?: string;
   variant?: "banner" | "inline";
+  /** Headline only, without the MRP/coupon breakdown rows. */
+  compact?: boolean;
 }
 
 // Informational only: the subtotal above already reflects the lower selling
 // prices, so these rows are not part of the sum.
-export function SavingsSummary({ savings, className, variant = "banner" }: SavingsSummaryProps) {
+export function SavingsSummary({ savings, className, variant = "banner", compact = false }: SavingsSummaryProps) {
   if (savings.total <= 0) return null;
   return (
     <div
@@ -44,7 +46,7 @@ export function SavingsSummary({ savings, className, variant = "banner" }: Savin
         <PartyPopper size={15} className="shrink-0 text-success" aria-hidden="true" />
         You save {formatPrice(savings.total)}
       </p>
-      <dl className="mt-1.5 space-y-0.5 pl-[23px] text-xs text-muted-foreground">
+      {!compact && <dl className="mt-1.5 space-y-0.5 pl-[23px] text-xs text-muted-foreground">
         {savings.mrp > 0 && (
           <div className="flex justify-between gap-3">
             <dt>Discount on MRP</dt>
@@ -57,7 +59,7 @@ export function SavingsSummary({ savings, className, variant = "banner" }: Savin
             <dd className="font-medium text-foreground">{formatPrice(savings.coupon)}</dd>
           </div>
         )}
-      </dl>
+      </dl>}
     </div>
   );
 }

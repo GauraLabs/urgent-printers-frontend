@@ -12,7 +12,40 @@ import { formatPrice } from "@/lib/utils";
 import { summarizeOrderQuantity } from "@/lib/quantity";
 import { ORDER_STATUS_LABELS } from "@/lib/constants/print-specs";
 import { ORDER_STATUS_COLORS } from "@/lib/constants/order-status";
+import { PaymentTimeLeft, useHasExpired } from "@/features/payments/PaymentTimeLeft";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import type { OrderCard } from "@/types";
+
+// An online order that is saved but unpaid and still payable (the server cancels it when the time is up).
+const isAwaitingPayment = (o: OrderCard): boolean =>
+  o.paymentStatus === "awaiting_payment" && o.paymentMethod !== "cod" && o.status !== "cancelled";
+
+function PendingBadge({ order }: { order: OrderCard }) {
+  const expired = useHasExpired(order.paymentExpiresAt);
+  if (!isAwaitingPayment(order) || expired) return null;
+  return (
+    <span className="text-[10px] font-semibold px-2.5 py-1 rounded-full bg-brand-orange/10 text-brand-orange">
+      Payment pending
+    </span>
+  );
+}
+
+function PayNowRow({ order }: { order: OrderCard }) {
+  const expired = useHasExpired(order.paymentExpiresAt);
+  if (!isAwaitingPayment(order) || expired) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3 border-t border-border bg-brand-orange/5">
+      <PaymentTimeLeft expiresAt={order.paymentExpiresAt} className="text-xs text-muted-foreground" />
+      <Link
+        href={ROUTES.accountOrder(order.id)}
+        className={cn(buttonVariants({ size: "sm" }), "bg-brand-orange text-brand-orange-foreground hover:bg-brand-orange/90 font-bold ml-auto")}
+      >
+        Pay now
+      </Link>
+    </div>
+  );
+}
 
 export default function OrdersPage() {
   const user  = useAuthStore((s) => s.user);
@@ -56,17 +89,18 @@ export default function OrdersPage() {
       ) : (
         <div className="flex flex-col gap-4">
           {orders.map((order) => (
-            <Link
+            <div
               key={order.id}
-              href={ROUTES.accountOrder(order.id)}
-              className="block rounded-2xl border border-border bg-card hover:border-primary/30 shadow-sm hover:shadow-md transition-all overflow-hidden"
+              className="rounded-2xl border border-border bg-card hover:border-primary/30 shadow-sm hover:shadow-md transition-all overflow-hidden"
             >
+            <Link href={ROUTES.accountOrder(order.id)} className="block">
               <div className="flex items-center justify-between px-5 py-3 border-b border-border bg-muted/30">
                 <div className="flex items-center gap-3 flex-wrap">
                   <p className="font-semibold text-sm">{order.orderNumber}</p>
                   <span className={`text-[10px] font-semibold px-2.5 py-1 rounded-full ${ORDER_STATUS_COLORS[order.status] ?? ""}`}>
                     {ORDER_STATUS_LABELS[order.status] ?? order.status}
                   </span>
+                  <PendingBadge order={order} />
                 </div>
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   {new Date(order.placedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
@@ -104,6 +138,8 @@ export default function OrdersPage() {
                 <p className="font-heading font-bold text-base shrink-0">{formatPrice(order.totalAmount)}</p>
               </div>
             </Link>
+            <PayNowRow order={order} />
+            </div>
           ))}
         </div>
       )}

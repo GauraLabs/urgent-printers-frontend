@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { Cookie } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,15 +22,36 @@ import { cn } from "@/lib/utils";
 export function CookieConsentBanner() {
   const { status, accept, reject } = useConsent();
   const inset = useBottomInset();
+  const ref = useRef<HTMLDivElement>(null);
+  const showing = status === "undecided";
+
+  // On cart/checkout the page reserves room below the footer for this banner (BottomInsetSpacer).
+  useEffect(() => {
+    const el = ref.current;
+    if (!showing || inset !== "cta" || !el) return;
+    const root = document.documentElement;
+    const publish = () => root.style.setProperty("--cookie-banner-h", `${el.offsetHeight}px`);
+    publish();
+    let observer: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(publish);
+      observer.observe(el);
+    }
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty("--cookie-banner-h");
+    };
+  }, [showing, inset]);
 
   if (status !== "undecided") return null;
 
   return (
     <div
+      ref={ref}
       data-cookie-consent-banner
       role="region"
       aria-label="Cookie consent"
-      className={cn("fixed inset-x-0 lg:bottom-0 z-50 border-t border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 shadow-[0_-2px_12px_rgba(0,0,0,0.08)]", inset === "nav" ? "bottom-[65px]" : "bottom-0")}
+      className={cn("fixed inset-x-0 lg:bottom-0 z-50 border-t border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 shadow-[0_-2px_12px_rgba(0,0,0,0.08)]", inset === "nav" ? "bottom-[65px]" : inset === "cta" ? "bottom-[var(--sticky-cta-h,0px)]" : "bottom-0")}
     >
       <div className="max-w-7xl mx-auto px-4 py-3 flex flex-col sm:flex-row sm:items-center gap-3">
         <div className="flex items-start gap-2.5 flex-1 min-w-0">

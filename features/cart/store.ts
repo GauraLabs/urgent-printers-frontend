@@ -91,9 +91,12 @@ export const useCartStore = create<CartStore>()(
           return { rateErrorIds: failed ? [...state.rateErrorIds, cartItemId] : state.rateErrorIds.filter((id) => id !== cartItemId) };
         }),
 
+      // Returns the same state object when nothing differs: the sync effect watches `items`, and a
+      // new array for an unchanged cart would re-arm it.
       applyResolvedRates: (cartItemId, rates) =>
-        set((state) => ({
-          items: state.items.map((i) => {
+        set((state) => {
+          let changed = false;
+          const items = state.items.map((i) => {
             if (i.cartItemId !== cartItemId) return i;
             const config = {
               ...i.config,
@@ -104,12 +107,20 @@ export const useCartStore = create<CartStore>()(
               unitLabel: i.config.unitLabel ?? rates.unitLabel,
             };
             // Only a line left pending is repriced; an untouched line keeps its server price.
-            if (!i.pricePending) return { ...i, config };
-            const priced = priceForQuantity(rates.rateTiers, config.quantity, rates.optionMultiplier, config.turnaroundExtraCost ?? 0);
+            const priced = i.pricePending ? priceForQuantity(rates.rateTiers, config.quantity, rates.optionMultiplier, config.turnaroundExtraCost ?? 0) : null;
+            const sameConfig =
+              i.config.rateTiers === config.rateTiers &&
+              Object.is(i.config.optionMultiplier, config.optionMultiplier) &&
+              Object.is(i.config.minQuantity, config.minQuantity) &&
+              Object.is(i.config.maxQuantity, config.maxQuantity) &&
+              Object.is(i.config.unitLabel, config.unitLabel);
+            if (sameConfig && !priced) return i;
+            changed = true;
             if (!priced) return { ...i, config };
             return { ...i, config, pricePerUnit: priced.pricePerUnit, mrpPerUnit: priced.mrpPerUnit, totalPrice: priced.total, pricePending: undefined };
-          }),
-        })),
+          });
+          return changed ? { items } : state;
+        }),
 
       markUnavailable: (cartItemId) =>
         set((state) => (state.unavailableIds.includes(cartItemId) ? state : { unavailableIds: [...state.unavailableIds, cartItemId] })),
@@ -203,8 +214,8 @@ export const useCartStore = create<CartStore>()(
       // so an edit made while the sync was in flight is never overwritten.
       applyQuantityCorrections: (corrected) => {
         const applied: CartItem[] = [];
-        set((state) => ({
-          items: state.items.map((local) => {
+        set((state) => {
+          const items = state.items.map((local) => {
             const fix = corrected.find((c) => c.cartItemId === local.cartItemId);
             if (!fix || fix.originalQuantity !== local.config.quantity) return local;
             applied.push(fix);
@@ -221,8 +232,10 @@ export const useCartStore = create<CartStore>()(
               mrpPerUnit: fix.mrpPerUnit,
               totalPrice: fix.totalPrice,
             };
-          }),
-        }));
+          });
+          // Every sync response lands here: with nothing to correct the state must not change at all.
+          return applied.length ? { items } : state;
+        });
         return applied;
       },
 
@@ -239,12 +252,12 @@ export const useCartStore = create<CartStore>()(
             const maxQuantity = server.config.maxQuantity !== undefined ? server.config.maxQuantity : local.config.maxQuantity;
             if (
               !local.pricePending &&
-              local.pricePerUnit === server.pricePerUnit &&
-              local.mrpPerUnit === server.mrpPerUnit &&
-              local.totalPrice === server.totalPrice &&
-              local.config.unitLabel === unitLabel &&
-              local.config.minQuantity === minQuantity &&
-              local.config.maxQuantity === maxQuantity
+              Object.is(local.pricePerUnit, server.pricePerUnit) &&
+              Object.is(local.mrpPerUnit, server.mrpPerUnit) &&
+              Object.is(local.totalPrice, server.totalPrice) &&
+              Object.is(local.config.unitLabel, unitLabel) &&
+              Object.is(local.config.minQuantity, minQuantity) &&
+              Object.is(local.config.maxQuantity, maxQuantity)
             ) {
               return local;
             }

@@ -12,7 +12,7 @@ export default function ShippingPage() {
       <p>We deliver across India via Delhivery, Blue Dart, and DTDC.</p>
       <h2>Delivery Options</h2>
       <ul>
-        <li><strong>Standard (5–7 business days)</strong> — ₹99, free on orders over ₹999</li>
+        <li><strong>Standard (5–7 business days)</strong> — ₹99, free when your items total ₹999 or more (before any coupon)</li>
         <li><strong>Rush (3 business days)</strong> — ₹149</li>
         <li><strong>Overnight (next business day)</strong> — ₹249 (order by 2 PM)</li>
       </ul>

@@ -10,6 +10,8 @@ import { ApiError, NetworkError } from "./client";
 export function isInfrastructureFailure(err: unknown): boolean {
   if (err instanceof ApiError) {
     if (err.code === "orders_halted") return false;
+    // Expected business answers that happen to use 503: the server is up and is telling us to wait.
+    if (err.code === "previous_payment_unknown" || isCheckoutInProgressError(err)) return false;
     return err.status >= 500;
   }
 
@@ -21,4 +23,14 @@ export function isInfrastructureFailure(err: unknown): boolean {
   if (err instanceof DOMException && err.name === "AbortError") return true;
 
   return false;
+}
+
+/** 429 coupon_rate_limited: too many failed coupon guesses. Not an outage, and says nothing about the coupon itself. */
+export function isCouponRateLimitedError(err: unknown): err is ApiError {
+  return err instanceof ApiError && err.status === 429 && err.code === "coupon_rate_limited";
+}
+
+/** Another checkout for this customer is being processed right now (409/503, retryable): a business answer, not an outage. */
+export function isCheckoutInProgressError(err: unknown): boolean {
+  return err instanceof ApiError && (err.status === 409 || err.status === 503) && !!err.code && /checkout.*in_progress|in_progress.*checkout/.test(err.code);
 }

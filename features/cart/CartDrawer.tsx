@@ -16,6 +16,7 @@ import { CartDrawerItem } from "./CartDrawerItem";
 import { cartTotalSavings } from "./savings";
 import { formatPrice, cn } from "@/lib/utils";
 import { ROUTES } from "@/lib/constants/routes";
+import { amountToFreeShipping, capDiscountToMinPayable } from "@/lib/constants/shipping";
 
 export function CartDrawer() {
   const isOpen = useCartStore((s) => s.isOpen);
@@ -23,9 +24,8 @@ export function CartDrawer() {
   const items = useCartStore((s) => s.items);
   const subtotal = useCartStore((s) => s.subtotal());
   const hasPending = useCartStore((s) => s.items.some((i) => i.pricePending && !s.unavailableIds.includes(i.cartItemId) && !s.rateErrorIds.includes(i.cartItemId)));
-  const hasUnavailable = useCartStore((s) => s.items.some((i) => s.unavailableIds.includes(i.cartItemId)));
   const itemCount = useCartStore((s) => s.itemCount());
-  const couponDiscount = useCartStore((s) => s.appliedCoupon?.discountAmount ?? 0);
+  const couponDiscount = capDiscountToMinPayable(subtotal, useCartStore((s) => s.appliedCoupon?.discountAmount ?? 0));
   const savings = cartTotalSavings(items, couponDiscount);
 
   return (
@@ -77,11 +77,11 @@ export function CartDrawer() {
             {/* Footer */}
             <div className="px-6 py-4 border-t border-border space-y-4">
               {/* Free delivery nudge */}
-              {subtotal < 999 ? (
+              {amountToFreeShipping(subtotal) > 0 ? (
                 <p className="text-xs text-center text-muted-foreground">
                   Add{" "}
                   <span className="font-semibold text-foreground">
-                    {formatPrice(999 - subtotal)}
+                    {formatPrice(amountToFreeShipping(subtotal))}
                   </span>{" "}
                   more for free delivery
                 </p>
@@ -105,29 +105,19 @@ export function CartDrawer() {
               )}
 
               <p className="text-xs text-muted-foreground -mt-2">
-                Shipping and GST calculated at checkout.
+                Apply coupons in your cart. Prices include GST.
               </p>
-
-              <Link
-                href={ROUTES.checkout}
-                onClick={closeCart}
-                aria-disabled={hasPending || hasUnavailable}
-                className={cn(
-                  (hasPending || hasUnavailable) && "pointer-events-none opacity-60",
-                  buttonVariants(),
-                  "w-full bg-brand-orange hover:bg-brand-orange/90 text-brand-orange-foreground font-semibold justify-center"
-                )}
-              >
-                Checkout
-                <ArrowRight size={16} className="ml-2" />
-              </Link>
 
               <Link
                 href={ROUTES.cart}
                 onClick={closeCart}
-                className={cn(buttonVariants({ variant: "outline" }), "w-full justify-center")}
+                className={cn(
+                  buttonVariants(),
+                  "w-full bg-brand-orange hover:bg-brand-orange/90 text-brand-orange-foreground font-semibold justify-center"
+                )}
               >
                 View Full Cart
+                <ArrowRight size={16} className="ml-2" />
               </Link>
             </div>
           </>

@@ -49,6 +49,8 @@ const CODED_MESSAGES: Record<string, string> = {
 };
 
 const CODED_FALLBACKS: Record<string, string> = {
+  coupon_rate_limited: "Too many coupon attempts. Please wait a minute and try again.",
+  payment_refund_pending: "This payment won't be used for an order. It will be refunded in full to your original payment method.",
   invalid_coupon: "This coupon can't be applied to your order.",
   // The server's own message names the product and the limit, so it wins.
   coupon_not_applicable: "This coupon doesn't apply to the items in your cart.",
