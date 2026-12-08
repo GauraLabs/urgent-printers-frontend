@@ -71,7 +71,7 @@ describe("online checkout gateway ordering", () => {
     expect(api.createOrder).not.toHaveBeenCalled();
   });
 
-  it("says the order is saved when the Razorpay window cannot be constructed", async () => {
+  it("shows the inline retry panel (not a My Orders message) when the Razorpay window cannot be constructed", async () => {
     loadRazorpay.mockResolvedValue(true);
     window.Razorpay = class {
       constructor() {
@@ -80,9 +80,10 @@ describe("online checkout gateway ordering", () => {
     } as unknown as typeof window.Razorpay;
     api.createOrder.mockResolvedValue(onlineOrder());
     await place(userEvent.setup());
-    await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("Order #UP-10 is saved — retry payment from My Orders"), expect.anything())
-    );
-    expect(toast.error).not.toHaveBeenCalledWith(expect.stringMatching(/Failed to place order/));
+    const panel = await screen.findByRole("alert", {}, { timeout: 3000 });
+    expect(panel).toHaveTextContent("Payment not completed");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(toast.error).not.toHaveBeenCalledWith(expect.stringMatching(/My Orders|Failed to place order/), expect.anything());
+    expect(document.body).not.toHaveTextContent(/My Orders/);
   });
 });

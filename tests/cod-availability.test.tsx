@@ -98,7 +98,7 @@ describe("PaymentStep COD card in checkout", () => {
   it("shows the COD card disabled with an associated reason, not hidden", async () => {
     render(<CheckoutPageClient siteStatus={status(cfg({ enabled: false }))} />);
     const user = await toPayment();
-    const card = screen.getByRole("button", { name: /Cash on Delivery/ });
+    const card = screen.getByRole("radio", { name: /Cash on Delivery/ });
     expect(card).toHaveAttribute("aria-disabled", "true");
     const reasonId = card.getAttribute("aria-describedby");
     expect(reasonId).toBeTruthy();
@@ -110,7 +110,7 @@ describe("PaymentStep COD card in checkout", () => {
   it("leaves COD enabled when the total is within range", async () => {
     render(<CheckoutPageClient siteStatus={status(cfg({ min_order_amount: 100, max_order_amount: 5000 }))} />);
     await toPayment();
-    const card = screen.getByRole("button", { name: /Cash on Delivery/ });
+    const card = screen.getByRole("radio", { name: /Cash on Delivery/ });
     expect(card).toHaveAttribute("aria-disabled", "false");
     expect(card).not.toHaveAttribute("aria-describedby");
   });
@@ -118,7 +118,7 @@ describe("PaymentStep COD card in checkout", () => {
   it("disables COD below the minimum and above the maximum", async () => {
     const { unmount } = render(<CheckoutPageClient siteStatus={status(cfg({ min_order_amount: 50000 }))} />);
     await toPayment();
-    expect(screen.getByRole("button", { name: /Cash on Delivery/ })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("radio", { name: /Cash on Delivery/ })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText(/orders of ₹50,000 or more/)).toBeInTheDocument();
     unmount();
     render(<CheckoutPageClient siteStatus={status(cfg({ max_order_amount: 10 }))} />);
@@ -131,8 +131,8 @@ describe("PaymentStep COD card in checkout", () => {
     api.createOrder.mockResolvedValue({ ...mapOrderDetail(orderOnSale), id: "10" });
     render(<CheckoutPageClient siteStatus={status(cfg())} />);
     const user = await toPayment();
-    await user.click(screen.getByRole("button", { name: /Cash on Delivery/ }));
-    await user.click(screen.getByRole("button", { name: /Review Order/ }));
+    await user.click(screen.getByRole("radio", { name: /Cash on Delivery/ }));
+    await user.click(screen.getByRole("button", { name: /Continue to Review/ }));
 
     await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining("switched you to online payment")));
     const place = await screen.findByRole("button", { name: /Pay .* securely/ });
@@ -153,8 +153,8 @@ describe("PaymentStep COD card in checkout", () => {
       .mockResolvedValueOnce({ ...mapOrderDetail(orderOnSale), id: "10" });
     render(<CheckoutPageClient siteStatus={status(cfg())} />);
     const user = await toPayment();
-    await user.click(screen.getByRole("button", { name: /Cash on Delivery/ }));
-    await user.click(screen.getByRole("button", { name: /Review Order/ }));
+    await user.click(screen.getByRole("radio", { name: /Cash on Delivery/ }));
+    await user.click(screen.getByRole("button", { name: /Continue to Review/ }));
     const place = await screen.findByRole("button", { name: /Place Order/ });
     await waitFor(() => expect(place).toBeEnabled());
     await user.click(place);
@@ -179,8 +179,8 @@ describe("PaymentStep COD card in checkout", () => {
     api.createOrder.mockResolvedValue({ ...mapOrderDetail(orderOnSale), id: "10" });
     render(<CheckoutPageClient siteStatus={status(cfg({ max_order_amount: 1000 }))} />);
     const user = await toPayment();
-    await user.click(screen.getByRole("button", { name: /Cash on Delivery/ }));
-    await user.click(screen.getByRole("button", { name: /Review Order/ }));
+    await user.click(screen.getByRole("radio", { name: /Cash on Delivery/ }));
+    await user.click(screen.getByRole("button", { name: /Continue to Review/ }));
     const place = await screen.findByRole("button", { name: /Place Order/ });
     await waitFor(() => expect(place).toBeEnabled());
     expect(useCartStore.getState().items[0].totalPrice).toBeGreaterThan(1000);
@@ -198,15 +198,15 @@ describe("PaymentStep COD card in checkout", () => {
     api.createOrder.mockRejectedValueOnce(new ApiError("Cash on Delivery is currently unavailable", 422, "cod_unavailable"));
     render(<CheckoutPageClient siteStatus={status(cfg())} />);
     const user = await toPayment();
-    await user.click(screen.getByRole("button", { name: /Cash on Delivery/ }));
-    await user.click(screen.getByRole("button", { name: /Review Order/ }));
+    await user.click(screen.getByRole("radio", { name: /Cash on Delivery/ }));
+    await user.click(screen.getByRole("button", { name: /Continue to Review/ }));
     const place = await screen.findByRole("button", { name: /Place Order/ });
     await waitFor(() => expect(place).toBeEnabled());
     await user.click(place);
     await waitFor(() => expect(api.previewOrder).toHaveBeenCalledTimes(2));
 
     await user.click(await screen.findByRole("button", { name: /Back/ }));
-    const card = await screen.findByRole("button", { name: /Cash on Delivery/ });
+    const card = await screen.findByRole("radio", { name: /Cash on Delivery/ });
     expect(card).toHaveAttribute("aria-disabled", "false");
   });
 });

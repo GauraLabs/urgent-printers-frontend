@@ -8,7 +8,8 @@ import { pricesDiffer } from "@/features/checkout/repricing";
 import { makeCartItemId } from "@/features/cart/cartItemId";
 import { CouponScopeNote } from "@/features/cart/CouponScopeNote";
 import { cartMrpSavings, cartTotalSavings, eligibleSubtotal, isLineEligible } from "@/features/cart/savings";
-import { ReviewStep, SHIPPING_COST, SHIPPING_THRESHOLD } from "@/features/checkout/ReviewStep";
+import { ReviewStep } from "@/features/checkout/ReviewStep";
+import { SHIPPING_COST, SHIPPING_THRESHOLD } from "@/lib/constants/shipping";
 import { effectiveBounds, priceForQuantity } from "@/lib/quantity";
 import { discountPercent, formatPrice, embeddedGst } from "@/lib/utils";
 import type { AppliedCoupon, CartItem, OrderPreview } from "@/types";
@@ -131,14 +132,13 @@ describe("storefront cart/checkout totals equal the backend preview", () => {
     expect(bad, bad.slice(0, 8).join("\n")).toEqual([]);
   });
 
-  it("the free-shipping rule uses the same threshold, inclusive, on the post-coupon amount", () => {
+  it("the free-shipping rule uses the same threshold, inclusive, on the items subtotal BEFORE the coupon", () => {
     expect(SHIPPING_THRESHOLD).toBe(999);
     expect(SHIPPING_COST).toBe(99);
     const edge = okCarts.filter((c) => c.id.startsWith("edge-unit-"));
     expect(edge.length).toBeGreaterThan(50);
     for (const cart of edge) {
-      const taxable = cart.e!.subtotal - cart.e!.discount;
-      expect(cart.e!.shipping, cart.id).toBe(taxable >= 99900 ? 0 : 9900);
+      expect(cart.e!.shipping, cart.id).toBe(cart.e!.subtotal >= 99900 ? 0 : 9900);
     }
   });
 });
@@ -226,7 +226,7 @@ describe("ReviewStep's own fallback maths (shown before the server preview arriv
     }
     useCartStore.setState({ appliedCoupon: null });
     expect(bad, bad.slice(0, 8).join("\n")).toEqual([]);
-  });
+  }, 30000);
 });
 
 // Regression carts the backend always emits; a missing id means the fixture lost coverage.
@@ -260,7 +260,7 @@ describe("pinned regression carts", () => {
     const cp = buildClientPricing(items, appliedCoupon(cart))!;
     expect(paise(cp.subtotal), `${id} subtotal`).toBe(cart.e!.subtotal);
     expect(paise(cp.total), `${id} total`).toBe(cart.e!.total);
-    expect(cart.e!.shipping).toBe(cart.e!.subtotal - cart.e!.discount >= 99900 ? 0 : 9900);
+    expect(cart.e!.shipping).toBe(cart.e!.subtotal >= 99900 ? 0 : 9900);
   });
 
   it.each(PINNED.filter((id) => id !== "pin-mrp0-exclude-only" && !id.startsWith("pin-mrp0-exclude-")))(

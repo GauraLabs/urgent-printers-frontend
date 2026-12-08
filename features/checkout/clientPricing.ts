@@ -1,5 +1,5 @@
 import type { AppliedCoupon, CartItem, ClientPricing } from "@/types";
-import { SHIPPING_COST, SHIPPING_THRESHOLD } from "./ReviewStep";
+import { estimateOrderTotal } from "@/lib/constants/shipping";
 
 // Never throws: telemetry must not affect checkout, so any failure yields null
 // and the caller omits the field.
@@ -10,8 +10,7 @@ export function buildClientPricing(
   try {
     if (items.length === 0 || items.length > 100) return null;
     const subtotal = items.reduce((s, i) => s + i.totalPrice, 0);
-    const discountedSub = parseFloat((subtotal - (coupon?.discountAmount ?? 0)).toFixed(2));
-    const total = discountedSub + (discountedSub >= SHIPPING_THRESHOLD ? 0 : SHIPPING_COST);
+    const { total } = estimateOrderTotal(subtotal, coupon?.discountAmount ?? 0);
     return {
       source: "review",
       lines: items.map((item, index) => ({

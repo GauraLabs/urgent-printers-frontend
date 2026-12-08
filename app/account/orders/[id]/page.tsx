@@ -6,7 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, ExternalLink, Loader2, XCircle, Lock, CreditCard, Download, FileSearch } from "lucide-react";
 import { SafeImage } from "@/components/common/SafeImage";
 import { cancelSuccessMessage } from "@/features/account/cancelMessage";
-import { getOrderById, cancelOrder, verifyPayment, downloadReceipt } from "@/lib/api";
+import { getOrderById, cancelOrder, downloadReceipt } from "@/lib/api";
 import ItemProofPanel from "./ItemProofPanel";
 import { AddEmailPrompt } from "@/features/account/AddEmailPrompt";
 import { useAuthStore } from "@/features/auth/store";
@@ -21,8 +21,14 @@ import { formatOrderQuantity } from "@/lib/quantity";
 import { orderLinePrice } from "@/features/cart/savings";
 import { ORDER_STATUS_LABELS, SHIPMENT_STATUS_LABELS } from "@/lib/constants/print-specs";
 import { SHIPMENT_STATUS_COLORS } from "@/lib/constants/order-status";
-import { RAZORPAY_THEME_COLOR } from "@/lib/constants/payment";
 import { loadRazorpay } from "@/lib/razorpay";
+import { useOrderPayment } from "@/features/payments/useOrderPayment";
+import { PaymentCheckingPanel, PaymentFailurePanel } from "@/features/payments/PaymentPanels";
+import { PaymentTimeLeft, useHasExpired } from "@/features/payments/PaymentTimeLeft";
+import { cartMatchesOrder } from "@/features/payments/cartMatch";
+import { useCartStore } from "@/features/cart/store";
+import { RefundNotice } from "@/features/account/RefundNotice";
+import { cancelledOutcome } from "@/features/account/orderOutcome";
 import { toast } from "sonner";
 import type { Order } from "@/types";
 
@@ -49,7 +55,6 @@ export default function OrderDetailPage() {
   const [order,       setOrder]       = useState<Order | null>(null);
   const [loading,     setLoading]     = useState(true);
   const [cancelling,  setCancelling]  = useState(false);
-  const [retrying,    setRetrying]    = useState(false);
   const [downloading, setDownloading] = useState(false);
 
   const categorySlugs = useOrderItemCategorySlugs(order?.items);
@@ -88,99 +93,75 @@ export default function OrderDetailPage() {
     }
   }, [order, token]);
 
+  const expired = useHasExpired(order?.paymentExpiresAt);
   const awaitingPayment = order?.paymentStatus === "awaiting_payment" && !!order.payment?.razorpayOrderId;
   useEffect(() => {
     if (awaitingPayment) void loadRazorpay();
   }, [awaitingPayment]);
 
+  const [failed, setFailed] = useState(false);
+  const reload = useCallback(async () => {
+    if (!token) return;
+    const fresh = await getOrderById(id, token).catch(() => null);
+    if (fresh) setOrder(fresh);
+  }, [id, token]);
+
+  useEffect(() => {
+    // The server cancels an unpaid order when its time is up: look again instead of leaving a stale "Pay" on screen.
+    if (!expired || !token) return;
+    void getOrderById(id, token).then((fresh) => { if (fresh) setOrder(fresh); });
+  }, [expired, id, token]);
+
+  const payment = useOrderPayment({
+    token,
+    userId: user?.id,
+    prefill: {
+      name: user ? `${user.firstName} ${user.lastName}`.trim() : undefined,
+      email: user?.email,
+      contact: user?.phone?.replace(/\D/g, "").slice(-10),
+    },
+    onPaid: (orderId) => {
+      // Only the cart that matches this order is cleared: a different cart is someone's other shopping.
+      if (order && cartMatchesOrder(useCartStore.getState().items, order)) {
+        useCartStore.getState().clearCart();
+      }
+      toast.success("Payment successful! Order confirmed.");
+      router.replace(ROUTES.checkoutConfirmation(orderId));
+    },
+    onRefund: (_orderId, message) => {
+      toast.error(message, { duration: Infinity, closeButton: true });
+      void reload();
+    },
+    onCancelled: () => {
+      toast.error("This order was cancelled, so nothing is owed.", { duration: 10000 });
+      void reload();
+    },
+    onDismissed: () => setFailed(true),
+  });
+
   const handleRetryPayment = useCallback(async () => {
-    if (!order || !token) return;
+    if (!order || !token || payment.isBusy()) return;
     const { razorpayOrderId, razorpayKeyId, amount } = order.payment ?? {};
     if (!razorpayOrderId || !razorpayKeyId) {
       toast.error("Payment details not available. Please contact support.");
       return;
     }
-    setRetrying(true);
+    setFailed(false);
+    // The server is asked first: a payment that completed meanwhile must not be paid for again.
+    if (await payment.recheck({ id: order.id, orderNumber: order.orderNumber })) return;
     if (!(await loadRazorpay()) || !window.Razorpay) {
       toast.error("Payment gateway failed to load. Please refresh and try again.");
-      setRetrying(false);
       return;
     }
-    let paymentHandled = false;
-
-    const rzp = new window.Razorpay({
-      key:         razorpayKeyId,
-      amount:      Math.round((amount ?? order.totalAmount) * 100), // rupees → paise
-      currency:    "INR",
-      order_id:    razorpayOrderId,
-      name:        "Urgent Printers",
-      description: `Order ${order.orderNumber}`,
-
-      prefill: {
-        name:    user ? `${user.firstName} ${user.lastName}`.trim() : undefined,
-        email:   user?.email,
-        contact: user?.phone?.replace(/\D/g, "").slice(-10),
-      },
-
-      retry: { enabled: true, max_count: 3 },
-      theme: { color: RAZORPAY_THEME_COLOR },
-      notes: { order_number: order.orderNumber },
-
-      handler: async (response) => {
-        paymentHandled = true;
-        try {
-          await verifyPayment(order.id, {
-            razorpay_order_id:   response.razorpay_order_id,
-            razorpay_payment_id: response.razorpay_payment_id,
-            razorpay_signature:  response.razorpay_signature,
-          }, token);
-          toast.success("Payment successful! Order confirmed.");
-          router.replace(ROUTES.checkoutConfirmation(order.id));
-        } catch {
-          toast.error(
-            `Payment received but confirmation failed. Contact support with order #${order.orderNumber}.`,
-            { duration: 12000 }
-          );
-          setRetrying(false);
-        }
-      },
-
-      modal: {
-        confirm_close: true,
-        ondismiss: () => {
-          paymentHandled = true;
-          toast("Payment not completed. You can retry anytime from this page.", { duration: 6000 });
-          setRetrying(false);
-        },
-      },
+    payment.pay({
+      id: order.id,
+      orderNumber: order.orderNumber,
+      payment: { razorpayOrderId, razorpayKeyId, amount: amount ?? order.totalAmount },
     });
+  }, [order, token, payment]);
 
-    rzp.on("payment.failed", (response) => {
-      paymentHandled = true;
-      const msg = response.error.description || "Payment failed.";
-      toast.error(`${msg} Please try again.`, { duration: 8000 });
-      setRetrying(false);
-    });
-
-    const handleFocus = () => {
-      window.removeEventListener("focus", handleFocus);
-      setTimeout(() => {
-        if (!paymentHandled) {
-          setRetrying(false);
-          toast.error("Payment window closed unexpectedly. Please try again.", { duration: 7000 });
-        }
-      }, 400);
-    };
-    window.addEventListener("focus", handleFocus);
-
-    try {
-      rzp.open();
-    } catch {
-      window.removeEventListener("focus", handleFocus);
-      toast.error("Could not open payment window. Please refresh and try again.");
-      setRetrying(false);
-    }
-  }, [order, token, user, router]);
+  const checkingStage = payment.phase === "still_checking" ? "still_checking" : payment.phase === "checking" || payment.phase === "verifying" ? "checking" : null;
+  const retrying = payment.busy;
 
   if (loading) {
     return (
@@ -203,7 +184,8 @@ export default function OrderDetailPage() {
 
   const addr              = order.shippingAddress;
   const p                 = order.pricing;
-  const isAwaitingPayment = order.paymentStatus === "awaiting_payment" && !!order.payment?.razorpayOrderId;
+  const isAwaitingPayment = order.paymentStatus === "awaiting_payment" && !!order.payment?.razorpayOrderId && !expired;
+  const paymentTimeEnded = order.paymentStatus === "awaiting_payment" && order.paymentMethod !== "cod" && order.status !== "cancelled" && expired;
 
   return (
     <div className="space-y-8">
@@ -214,6 +196,8 @@ export default function OrderDetailPage() {
 
       <AddEmailPrompt />
 
+      {cancelledOutcome(order) && <RefundNotice outcome={cancelledOutcome(order)!} />}
+
       {/* ── Pending payment banner ── */}
       {isAwaitingPayment && (
         <div className="rounded-2xl border border-brand-orange/40 bg-brand-orange/5 p-4 flex flex-col sm:flex-row sm:items-center gap-4">
@@ -223,8 +207,9 @@ export default function OrderDetailPage() {
               <p className="font-semibold text-sm text-brand-orange">Payment pending</p>
               <p className="text-xs text-muted-foreground mt-0.5">
                 Your order is saved but payment was not completed.
-                Complete payment now to confirm your order.
+                Complete payment to confirm your order.
               </p>
+              <PaymentTimeLeft expiresAt={order.paymentExpiresAt} />
             </div>
           </div>
           <button
@@ -233,11 +218,43 @@ export default function OrderDetailPage() {
             className="shrink-0 flex items-center gap-2 h-10 px-5 rounded-xl text-sm font-bold bg-brand-orange text-brand-orange-foreground hover:bg-brand-orange/90 disabled:opacity-60 disabled:cursor-not-allowed transition-all"
           >
             {retrying
-              ? <><Loader2 size={14} className="animate-spin" /> Opening…</>
+              ? <><Loader2 size={14} className="animate-spin" /> {checkingStage ? "Checking payment…" : "Opening…"}</>
               : <><Lock size={14} /> Complete Payment</>
             }
           </button>
         </div>
+      )}
+
+      {paymentTimeEnded && !payment.busy && (
+        <div data-testid="payment-time-ended" className="rounded-2xl border border-border bg-muted/40 p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="flex items-start gap-3 flex-1">
+            <CreditCard size={20} className="text-muted-foreground shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold text-sm">The payment time for this order has ended</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                This order will be cancelled automatically and nothing will be charged. If money was debited, it will be refunded.
+              </p>
+            </div>
+          </div>
+          <Link href={ROUTES.cart} className="shrink-0 inline-flex items-center justify-center h-10 px-5 rounded-xl text-sm font-bold bg-primary text-primary-foreground hover:bg-primary/90 transition-colors">
+            Go to your cart
+          </Link>
+        </div>
+      )}
+
+      {checkingStage && (
+        <PaymentCheckingPanel
+          stage={checkingStage}
+          orderNumber={payment.checking?.orderNumber}
+          onCheckAgain={payment.checkNow}
+          onTryAgain={payment.canRetry ? () => { payment.abandon(); void handleRetryPayment(); } : undefined}
+        />
+      )}
+      {failed && !payment.busy && isAwaitingPayment && (
+        <PaymentFailurePanel
+          onTryAgain={handleRetryPayment}
+          onCheckPayment={() => payment.watch({ id: order.id, orderNumber: order.orderNumber })}
+        />
       )}
 
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -256,7 +273,7 @@ export default function OrderDetailPage() {
             {downloading ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />}
             {downloading ? "Downloading…" : "Receipt PDF"}
           </button>
-          {CANCELLABLE.has(order.status) && !isAwaitingPayment && (
+          {CANCELLABLE.has(order.status) && !isAwaitingPayment && !paymentTimeEnded && (
             <button
               onClick={handleCancel}
               disabled={cancelling}
@@ -475,6 +492,8 @@ export default function OrderDetailPage() {
                 : "Online payment via Razorpay"}
               {order.paymentStatus === "paid" && <span className="text-success ml-1.5 font-medium">· Paid</span>}
               {order.paymentStatus === "awaiting_payment" && <span className="text-brand-orange ml-1.5 font-medium">· Payment pending</span>}
+              {order.paymentStatus === "refund_pending" && <span className="text-destructive ml-1.5 font-medium">· Refund pending</span>}
+              {order.paymentStatus === "refunded" && <span className="text-destructive ml-1.5 font-medium">· Refunded</span>}
             </p>
           </div>
         </div>

@@ -111,8 +111,8 @@ export function ProductDetailTabs({ description, reviews, reviewCount, specs }: 
         </AccordionSection>
         <AccordionSection id="delivery" title="Delivery & Returns" open={open.delivery} onToggle={() => toggle("delivery")}>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Delivery time is the turnaround you pick plus shipping. Standard shipping is ₹99 and free on orders over
-            ₹999. Not happy with your print? We reprint or refund.
+            Delivery time is the turnaround you pick plus shipping. Standard shipping is ₹99 and free when your items total ₹999 or
+            more, before any coupon. Not happy with your print? We reprint or refund.
           </p>
           <p className="mt-2 flex gap-4 text-sm font-medium">
             <Link href="/policies/shipping" className="text-primary hover:underline">Shipping info</Link>

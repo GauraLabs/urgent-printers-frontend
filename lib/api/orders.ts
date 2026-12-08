@@ -29,6 +29,7 @@ interface BackendOrderCard {
   totalAmount: string | number;
   placedAt: string;
   items: BackendOrderListItem[];
+  paymentExpiresAt?: string | null;
 }
 
 interface BackendOrderItem {
@@ -122,6 +123,8 @@ export interface BackendOrderDetail {
   statusHistory: { status: string; note?: string; createdBy?: string; timestamp: string }[];
   placedAt: string;
   updatedAt: string;
+  paymentExpiresAt?: string | null;
+  reused?: boolean;
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -192,6 +195,7 @@ function mapOrderCard(b: BackendOrderCard): OrderCard {
     paymentStatus: b.paymentStatus,
     totalAmount: n(b.totalAmount),
     placedAt: b.placedAt,
+    ...(b.paymentExpiresAt !== undefined && { paymentExpiresAt: b.paymentExpiresAt }),
     items: b.items.map((i): OrderListItem => ({
       productName: i.productName,
       thumbnailUrl: i.thumbnailUrl,
@@ -268,6 +272,8 @@ export function mapOrderDetail(b: BackendOrderDetail): Order {
     statusHistory,
     placedAt:  b.placedAt,
     updatedAt: b.updatedAt,
+    ...(b.paymentExpiresAt !== undefined && { paymentExpiresAt: b.paymentExpiresAt }),
+    ...(b.reused && { reused: true }),
   };
 }
 
@@ -299,6 +305,20 @@ export async function getOrderById(orderId: string, token: string): Promise<Orde
     return mapOrderDetail(data);
   } catch (err) {
     logApiError(`getOrderById(${orderId})`, err);
+    return null;
+  }
+}
+
+/** One status read for payment checking: "gone" is a definite 404 (nothing to wait for), null is any other failure (try again later). */
+export async function getOrderOrGone(orderId: string, token: string): Promise<Order | "gone" | null> {
+  try {
+    const data = await apiFetch<BackendOrderDetail>(`/orders/${orderId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return mapOrderDetail(data);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return "gone";
+    logApiError(`getOrderOrGone(${orderId})`, err);
     return null;
   }
 }
@@ -395,6 +415,7 @@ export function buildOrderBody(data: CreateOrderRequest) {
     },
     payment_method: data.paymentMethod,
     ...(data.whatsappOptIn && { whatsapp_opt_in: true }),
+    ...(data.confirmDuplicate && { confirm_duplicate: true }),
     coupon_code:    data.couponCode ?? null,
     ...(data.expectedTotal !== undefined && { expected_total: data.expectedTotal }),
   };
@@ -541,7 +562,8 @@ export async function submitOrderItemProofDecision(
 }
 
 export interface PreviousPaymentInfo {
-  kind: "completed" | "pending";
+  /** completed: paid already. pending: the bank is still processing. unknown (503): the server could not tell. */
+  kind: "completed" | "pending" | "unknown";
   orderId: string;
   orderNumber: string;
 }
@@ -555,18 +577,37 @@ function readField(source: unknown, ...names: string[]): string | undefined {
   return undefined;
 }
 
-/** 409 previous_payment_completed / previous_payment_pending; the order ids may sit at the top level or inside detail/data. */
-export function getPreviousPaymentInfo(err: unknown): PreviousPaymentInfo | null {
-  if (!(err instanceof ApiError)) return null;
-  if (err.code !== "previous_payment_completed" && err.code !== "previous_payment_pending") return null;
+function readOrderRef(err: ApiError): { orderId?: string; orderNumber?: string } {
   const body = err.body as Record<string, unknown> | undefined;
-  const sources = [body, body?.detail, body?.data];
-  const orderId = sources.map((s) => readField(s, "order_id", "orderId")).find(Boolean);
-  const orderNumber = sources.map((s) => readField(s, "order_number", "orderNumber")).find(Boolean);
-  if (!orderId) return null;
+  const sources = [body, body?.extra, body?.detail, body?.data];
   return {
-    kind: err.code === "previous_payment_completed" ? "completed" : "pending",
-    orderId,
-    orderNumber: orderNumber ?? orderId,
+    orderId: sources.map((s) => readField(s, "order_id", "orderId")).find(Boolean),
+    orderNumber: sources.map((s) => readField(s, "order_number", "orderNumber")).find(Boolean),
   };
+}
+
+const PREVIOUS_KINDS: Record<string, PreviousPaymentInfo["kind"]> = {
+  previous_payment_completed: "completed",
+  previous_payment_pending: "pending",
+  previous_payment_unknown: "unknown",
+};
+
+/** 409 previous_payment_completed / previous_payment_pending and 503 previous_payment_unknown; the order id may sit at the top level or inside extra/detail/data. */
+export function getPreviousPaymentInfo(err: unknown): PreviousPaymentInfo | null {
+  if (!(err instanceof ApiError) || !err.code || !(err.code in PREVIOUS_KINDS)) return null;
+  const { orderId, orderNumber } = readOrderRef(err);
+  if (!orderId) return null;
+  return { kind: PREVIOUS_KINDS[err.code], orderId, orderNumber: orderNumber ?? orderId };
+}
+
+export interface RecentDuplicateInfo {
+  orderId: string;
+  orderNumber: string;
+}
+
+/** 409 recent_duplicate_order: an equivalent order was paid in the last 15 minutes. */
+export function getRecentDuplicateInfo(err: unknown): RecentDuplicateInfo | null {
+  if (!(err instanceof ApiError) || err.status !== 409 || err.code !== "recent_duplicate_order") return null;
+  const { orderId, orderNumber } = readOrderRef(err);
+  return orderId ? { orderId, orderNumber: orderNumber ?? orderId } : null;
 }

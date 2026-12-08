@@ -5,7 +5,7 @@ import { useEffect, useState, useCallback } from "react";
 import { useParams } from "next/navigation";
 import {
   CheckCircle2, Package, ArrowRight, Home, Loader2,
-  Banknote, Download, Printer, MapPin, CreditCard,
+  Banknote, Download, Printer, MapPin, CreditCard, XCircle,
 } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { SafeImage } from "@/components/common/SafeImage";
@@ -23,7 +23,18 @@ import { useAuthStore } from "@/features/auth/store";
 import { useOrderItemCategorySlugs } from "@/hooks/useOrderItemCategorySlugs";
 import { GoogleCustomerReviewsOptIn } from "@/features/checkout/GoogleCustomerReviewsOptIn";
 import { buildGcrConfig } from "@/lib/gcr";
+import { RefundNotice } from "@/features/account/RefundNotice";
+import { cancelledOutcome } from "@/features/account/orderOutcome";
 import type { Order } from "@/types";
+
+function paymentLabel(paymentStatus: string, method: string, cancelled: boolean): string {
+  if (paymentStatus === "refund_pending") return "Refund pending";
+  if (paymentStatus === "refunded") return "Refunded";
+  if (paymentStatus === "partially_refunded") return "Partially refunded";
+  if (paymentStatus === "paid") return "✓ Paid";
+  if (cancelled) return "Cancelled";
+  return method === "cod" ? "Pay on arrival" : "Payment pending";
+}
 
 export default function OrderConfirmationPage() {
   const { orderId } = useParams<{ orderId: string }>();
@@ -54,30 +65,47 @@ export default function OrderConfirmationPage() {
     }
   }, [orderId, token]);
 
+  const cancelled = order ? cancelledOutcome(order) : null;
+
   return (
     <div className="max-w-xl mx-auto px-4 sm:px-6 py-12">
-      {/* Success header */}
-      <div className="text-center mb-8">
-        <div className="flex justify-center mb-5">
-          <div className="relative">
-            <div className="w-20 h-20 rounded-full bg-success/10 flex items-center justify-center">
-              <CheckCircle2 size={40} className="text-success" />
+      {/* Success header — never for an order that was not placed */}
+      {loading ? null : cancelled ? (
+        <div className="text-center mb-8">
+          <div className="flex justify-center mb-5">
+            <div className="w-20 h-20 rounded-full bg-destructive/10 flex items-center justify-center">
+              <XCircle size={40} className="text-destructive" />
             </div>
-            <span className="absolute -top-1 -right-1 text-2xl">🎉</span>
           </div>
+          <h1 className="font-heading font-bold text-2xl lg:text-3xl mb-4">Order cancelled</h1>
+          <RefundNotice outcome={cancelled!} className="text-left" />
+          <Link href={ROUTES.accountOrders} className={cn(buttonVariants({ variant: "outline" }), "mt-4")}>View My Orders</Link>
         </div>
-        <h1 className="font-heading font-bold text-2xl lg:text-3xl mb-2">Order Confirmed!</h1>
-        <p className="text-muted-foreground text-sm mb-1">
-          Thank you! We&apos;ve received your order and will start processing shortly.
-        </p>
-        {email && (
-          <p className="text-xs text-muted-foreground">
-            A confirmation email has been sent to your registered contact.
-          </p>
-        )}
-      </div>
+      ) : (
+        <>
+          <div className="text-center mb-8">
+            <div className="flex justify-center mb-5">
+              <div className="relative">
+                <div className="w-20 h-20 rounded-full bg-success/10 flex items-center justify-center">
+                  <CheckCircle2 size={40} className="text-success" />
+                </div>
+                <span className="absolute -top-1 -right-1 text-2xl">🎉</span>
+              </div>
+            </div>
+            <h1 className="font-heading font-bold text-2xl lg:text-3xl mb-2">Order Confirmed!</h1>
+            <p className="text-muted-foreground text-sm mb-1">
+              Thank you! We&apos;ve received your order and will start processing shortly.
+            </p>
+            {email && (
+              <p className="text-xs text-muted-foreground">
+                A confirmation email has been sent to your registered contact.
+              </p>
+            )}
+          </div>
 
-      <AddEmailPrompt className="mb-6" />
+          <AddEmailPrompt className="mb-6" />
+        </>
+      )}
 
       {loading ? (
         <div className="flex justify-center py-12">
@@ -183,7 +211,7 @@ export default function OrderConfirmationPage() {
               <Separator />
               <SavingsSummary savings={savingsFromPricing(order.pricing)} variant="inline" />
               <div className="flex justify-between font-heading font-bold text-base">
-                <span>Total Paid</span>
+                <span>{cancelled ? "Order total" : "Total Paid"}</span>
                 <span className="text-primary">{formatPrice(order.pricing.totalAmount)}</span>
               </div>
               <p className="text-[11px] text-muted-foreground text-right">
@@ -217,9 +245,9 @@ export default function OrderConfirmationPage() {
                   "text-xs font-semibold",
                   order.paymentStatus === "paid" ? "text-success" : "text-brand-orange"
                 )}>
-                  {order.paymentStatus === "paid" ? "✓ Paid" : order.paymentMethod === "cod" ? "Pay on arrival" : "Payment pending"}
+                  {paymentLabel(order.paymentStatus, order.paymentMethod, Boolean(cancelled))}
                 </p>
-                {order.estimatedDelivery && (
+                {order.estimatedDelivery && !cancelled && (
                   <p className="text-xs text-muted-foreground">
                     Est. delivery:{" "}
                     <span className="font-semibold text-foreground">
@@ -231,7 +259,7 @@ export default function OrderConfirmationPage() {
             </div>
 
             {/* COD notice */}
-            {order.paymentMethod === "cod" && (
+            {order.paymentMethod === "cod" && !cancelled && (
               <>
                 <Separator />
                 <div className="px-5 py-4 flex items-start gap-3">
@@ -248,17 +276,19 @@ export default function OrderConfirmationPage() {
           </div>
 
           {/* What happens next */}
-          <div className="rounded-2xl bg-secondary/50 border border-border px-5 py-4 text-xs text-muted-foreground leading-relaxed mb-6">
+          {!cancelled && <div className="rounded-2xl bg-secondary/50 border border-border px-5 py-4 text-xs text-muted-foreground leading-relaxed mb-6">
             <span className="font-semibold text-foreground">What happens next?</span>{" "}
             Our team will review your artwork and begin printing. You&apos;ll receive updates at each stage —
             Confirmed → Printing → Shipped → Delivered.
-          </div>
+          </div>}
 
-          <WhatsAppOptInCard className="mb-6" />
+          {!cancelled && <WhatsAppOptInCard className="mb-6" />}
 
-          <GoogleCustomerReviewsOptIn
-            config={buildGcrConfig(order, email, process.env.NEXT_PUBLIC_GCR_MERCHANT_ID)}
-          />
+          {!cancelled && (
+            <GoogleCustomerReviewsOptIn
+              config={buildGcrConfig(order, email, process.env.NEXT_PUBLIC_GCR_MERCHANT_ID)}
+            />
+          )}
 
           {/* Actions */}
           <div className="flex flex-col sm:flex-row gap-3">
@@ -266,7 +296,7 @@ export default function OrderConfirmationPage() {
               href={ROUTES.accountOrder(order.id)}
               className={cn(buttonVariants({ size: "xl" }), "w-full sm:flex-1 gap-2 bg-primary hover:bg-primary/90 text-primary-foreground justify-center")}
             >
-              Track Your Order <ArrowRight size={15} />
+              {cancelled ? "View Order" : "Track Your Order"} <ArrowRight size={15} />
             </Link>
             <button
               onClick={handleDownload}

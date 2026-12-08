@@ -11,6 +11,7 @@ import { DegradedStatusBanner } from "@/components/layout/DegradedStatusBanner";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { MainContent } from "@/components/layout/MainContent";
+import { BottomInsetSpacer } from "@/components/layout/BottomInsetSpacer";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
 import { CookieConsentBanner } from "@/components/layout/CookieConsentBanner";
 import { ConsentedScripts } from "@/components/analytics/ConsentedScripts";
@@ -71,12 +72,15 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <Header />
             <MainContent>{children}</MainContent>
             <Footer />
+            <BottomInsetSpacer />
             <MobileBottomNav />
             <CookieConsentBanner />
             <LazyCartDrawer />
             <Toaster
               richColors
               position="bottom-left"
+              offset={{ bottom: "calc(var(--sticky-cta-h, 0px) + 24px)", left: 24 }}
+              mobileOffset={{ bottom: "calc(var(--sticky-cta-h, 0px) + 16px)", left: 16, right: 16 }}
               toastOptions={{
                 classNames: {
                   toast: "!rounded-2xl !border-border !shadow-lg !font-sans",

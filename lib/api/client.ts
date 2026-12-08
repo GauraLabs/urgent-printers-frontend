@@ -15,13 +15,16 @@ export class ApiError extends Error {
   readonly code?: string;
   // Parsed error body, for codes that carry extra fields (e.g. previous_payment_* order ids).
   readonly body?: unknown;
+  // Seconds from a 429's Retry-After header, when the server sent one.
+  readonly retryAfterSeconds?: number;
 
-  constructor(message: string, status: number, code?: string, body?: unknown) {
+  constructor(message: string, status: number, code?: string, body?: unknown, retryAfterSeconds?: number) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.body = body;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
@@ -178,7 +181,14 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   } catch (err) {
     logApiError(`apiFetch(${path}) — non-JSON error body`, err);
   }
-  throw new ApiError(codedErrorMessage(code, detail) ?? (detail || `API ${res.status}: ${path}`), res.status, code, body);
+  const retryAfter = Number(res.headers?.get?.("Retry-After"));
+  throw new ApiError(
+    codedErrorMessage(code, detail) ?? (detail || `API ${res.status}: ${path}`),
+    res.status,
+    code,
+    body,
+    res.status === 429 && Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined
+  );
 }
 
 async function parseSuccessPage<T>(res: Response): Promise<BackendPage<T>> {

@@ -2,6 +2,7 @@ import { useCartStore } from "@/features/cart/store";
 import { useWishlistStore } from "@/features/wishlist/store";
 import { useRecentlyViewedStore } from "@/features/products/recentlyViewed/store";
 import { useRecentSearchesStore } from "@/features/search/recentSearches";
+import { clearAllPendingPayments } from "@/features/payments/pendingPayment";
 import { useAuthStore } from "./store";
 
 // Resets the personal, per-customer persisted stores and drops their localStorage entries.
@@ -21,6 +22,7 @@ export function clearDeviceUserData(): void {
   useRecentlyViewedStore.setState({ items: [] });
   useRecentSearchesStore.setState({ terms: [] });
 
+  clearAllPendingPayments();
   useCartStore.persist.clearStorage();
   useWishlistStore.persist.clearStorage();
   useRecentlyViewedStore.persist.clearStorage();

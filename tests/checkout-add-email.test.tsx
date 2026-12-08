@@ -68,6 +68,19 @@ describe("checkout saves a typed, unsaved email before creating the order", () =
     expect(useAuthStore.getState().user?.email).toBe("a@x.in");
   });
 
+  it("keeps the same email card, with its typed value, on every step", async () => {
+    const user = userEvent.setup();
+    render(<CheckoutPageClient siteStatus={status} />);
+    const input = await screen.findByLabelText("Email address");
+    fireEvent.change(input, { target: { value: "typed@x.in" } });
+    await user.click(screen.getByText("address-next"));
+    expect(screen.getByLabelText("Email address")).toBe(input);
+    await user.click(screen.getByText("payment-next"));
+    await screen.findByRole("button", { name: /Place Order/ });
+    expect(screen.getByLabelText("Email address")).toBe(input);
+    expect(input).toHaveValue("typed@x.in");
+  });
+
   it("still places the order when the save fails", async () => {
     profile.updateProfile.mockRejectedValue(new ApiError("in use", 409, "email_in_use"));
     await placeOrder("a@x.in", userEvent.setup());

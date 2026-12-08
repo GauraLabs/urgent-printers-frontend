@@ -1,18 +1,33 @@
-import { ApiError } from "@/lib/api/client";
+import { ApiError, NetworkError, ResponseHandlingError } from "@/lib/api/client";
 
-export type VerifyOutcome = "confirming" | "amount_mismatch" | "failed";
+export type VerifyOutcome = "confirming" | "uncertain" | "amount_mismatch" | "refund_pending" | "failed";
 
 // 409 payment_not_captured (bank authorised, capture settling) and 503 payment_verification_unavailable
 // are benign: the webhook/sweep confirms the order shortly. Only an amount mismatch is a real problem.
 export function classifyVerifyError(err: unknown): VerifyOutcome {
+  // No answer (offline, unreadable reply) or a server fault: the payment may well have gone through.
+  if (err instanceof NetworkError || err instanceof ResponseHandlingError) return "uncertain";
   if (!(err instanceof ApiError)) return "failed";
+  if (err.code === "payment_refund_pending") return "refund_pending";
   if (err.code === "payment_amount_mismatch") return "amount_mismatch";
   if (err.code === "payment_not_captured" || err.code === "payment_verification_unavailable") return "confirming";
+  if (err.status >= 500 || err.status === 408 || err.status === 429) return "uncertain";
   return "failed";
 }
 
-export const VERIFY_CONFIRMING_MESSAGE =
-  "Payment received — we're confirming your order. Check My Orders in a moment.";
+/** Fallback only: the server's own message (an expired order, a duplicate payment, ...) is preferred. */
+export const VERIFY_REFUND_PENDING_MESSAGE =
+  "This payment won't be used for an order. It will be refunded in full to your original payment method.";
+
+/** The wording for a payment_refund_pending answer: what the server said, since it knows why. */
+export function refundMessageFrom(err: unknown): string {
+  return err instanceof ApiError && err.message && !/^API \d+:/.test(err.message) ? err.message : VERIFY_REFUND_PENDING_MESSAGE;
+}
+
+/** Payment states that mean the money is going back: the order was not placed. */
+export function isRefundPaymentStatus(status: string | null | undefined): boolean {
+  return status === "refund_pending" || status === "refunded" || status === "partially_refunded";
+}
 
 export function verifyMismatchMessage(orderNumber: string): string {
   return `There was a problem confirming your payment amount. Please contact support with order #${orderNumber}.`;
@@ -20,24 +35,4 @@ export function verifyMismatchMessage(orderNumber: string): string {
 
 export function verifyFailedMessage(orderNumber: string): string {
   return `Payment received but confirmation failed. Contact support with order #${orderNumber}.`;
-}
-
-export const VERIFY_POLL_ATTEMPTS = 3;
-export const VERIFY_POLL_INTERVAL_MS = 1700;
-
-// The webhook often confirms within seconds; poll a few times (~5s cap) before showing the friendly message.
-export async function pollUntilPaid(
-  fetchPaymentStatus: () => Promise<string | null>,
-  attempts: number = VERIFY_POLL_ATTEMPTS,
-  intervalMs: number = VERIFY_POLL_INTERVAL_MS
-): Promise<boolean> {
-  for (let i = 0; i < attempts; i++) {
-    await new Promise((resolve) => setTimeout(resolve, intervalMs));
-    try {
-      if ((await fetchPaymentStatus()) === "paid") return true;
-    } catch {
-      // Polling is best-effort; the friendly fallback still applies.
-    }
-  }
-  return false;
 }

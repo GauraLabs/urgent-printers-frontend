@@ -35,7 +35,7 @@ export function CartDrawerItem({ item }: CartDrawerItemProps) {
   );
 
   return (
-    <div className="flex gap-3 py-4">
+    <div className="grid grid-cols-[4rem_minmax(0,1fr)_auto] gap-x-3 py-4">
       {/* Product image */}
       <Link
         href={productHref}
@@ -58,7 +58,7 @@ export function CartDrawerItem({ item }: CartDrawerItemProps) {
       </Link>
 
       {/* Details */}
-      <div className="flex-1 min-w-0">
+      <div className="min-w-0">
         <Link
           href={productHref}
           onClick={closeCart}
@@ -82,21 +82,6 @@ export function CartDrawerItem({ item }: CartDrawerItemProps) {
         {discount && (
           <PriceDisplay variant="line" {...linePrice} className="mt-1" />
         )}
-
-        {/* Quantity + price row */}
-        <div className="flex items-center justify-between mt-2">
-          <QuantityInput
-            compact
-            value={item.config.quantity}
-            min={bounds.min}
-            max={bounds.max}
-            unitLabel={item.config.unitLabel}
-            onChange={(q) => updateQuantity(item.cartItemId, q)}
-          />
-          <span className="font-semibold text-sm">
-            {showUpdating ? <span className="text-xs font-medium text-muted-foreground">Updating…</span> : formatPrice(item.totalPrice)}
-          </span>
-        </div>
       </div>
 
       {/* Remove */}
@@ -107,6 +92,21 @@ export function CartDrawerItem({ item }: CartDrawerItemProps) {
       >
         <Trash2 size={14} />
       </button>
+
+      {/* Quantity + price row */}
+      <div className="col-span-3 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mt-2">
+        <QuantityInput
+          compact
+          value={item.config.quantity}
+          min={bounds.min}
+          max={bounds.max}
+          unitLabel={item.config.unitLabel}
+          onChange={(q) => updateQuantity(item.cartItemId, q)}
+        />
+        <span className="ml-auto font-semibold text-sm">
+          {showUpdating ? <span className="text-xs font-medium text-muted-foreground">Updating…</span> : formatPrice(item.totalPrice)}
+        </span>
+      </div>
     </div>
   );
 }

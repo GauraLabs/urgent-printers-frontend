@@ -1,24 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { Trash2, ShoppingBag, ArrowRight, Tag, CheckCircle2, XCircle, Loader2 } from "lucide-react";
+import { Trash2, ShoppingBag, ArrowRight } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { EmptyState } from "@/components/common/EmptyState";
 import { SafeImage } from "@/components/common/SafeImage";
 import { useCartStore } from "@/features/cart/store";
 import { useAuthStore } from "@/features/auth/store";
 import { useMounted } from "@/hooks/useMounted";
-import { validateCoupon } from "@/lib/api";
-import { SHIPPING_COST, SHIPPING_THRESHOLD } from "@/lib/constants/shipping";
-import { trackConnectivity } from "@/features/site-status/trackConnectivity";
+import { amountToFreeShipping, capDiscountToMinPayable, estimateOrderTotal } from "@/lib/constants/shipping";
+import { useMediaQuery, BELOW_LG_QUERY } from "@/hooks/useMediaQuery";
+import { StickyCtaBar } from "@/features/checkout/StickyCtaBar";
+import { CouponRow } from "@/features/cart/CouponRow";
 import { ROUTES } from "@/lib/constants/routes";
 import { PriceDisplay } from "@/components/common/PriceDisplay";
 import { SavingsSummary } from "@/components/common/SavingsSummary";
-import { cartLinePrice, cartMrpSavings, cartTotalSavings, eligibleSubtotal } from "@/features/cart/savings";
+import { cartLinePrice, cartMrpSavings, cartTotalSavings } from "@/features/cart/savings";
 import { formatPrice, slugify, cn, embeddedGst } from "@/lib/utils";
 import type { CartItem } from "@/types";
-import { CouponMinNote, CouponScopeNote } from "@/features/cart/CouponScopeNote";
 import { LineRateStatus } from "@/features/cart/LineRateStatus";
 import { QuantityInput } from "@/components/common/QuantityInput";
 import { effectiveBounds } from "@/lib/quantity";
@@ -36,6 +35,8 @@ function CartLineQuantity({ item, onChange }: { item: CartItem; onChange: (quant
     />
   );
 }
+
+const SIGN_IN_HELP = "New here? Sign in with your mobile number or Google to create your account and place your order";
 
 function CartSkeleton() {
   return (
@@ -90,44 +91,45 @@ export default function CartPage() {
   const hasPending        = useCartStore((s) => s.items.some((i) => i.pricePending && !unavailableIds.includes(i.cartItemId) && !rateErrorIds.includes(i.cartItemId)));
   const hasUnavailable    = useCartStore((s) => s.items.some((i) => s.unavailableIds.includes(i.cartItemId)));
   const appliedCoupon     = useCartStore((s) => s.appliedCoupon);
-  const setAppliedCoupon  = useCartStore((s) => s.setAppliedCoupon);
   const isAuthenticated   = useAuthStore((s) => s.isAuthenticated);
   const token             = useAuthStore((s) => s.token ?? undefined);
 
-  const [promoInput,  setPromoInput]  = useState("");
-  const [promoError,  setPromoError]  = useState("");
-  const [validating,  setValidating]  = useState(false);
+  const isMobile          = useMediaQuery(BELOW_LG_QUERY);
 
-  const discount          = appliedCoupon?.discountAmount ?? 0;
+  const discount          = capDiscountToMinPayable(subtotal, appliedCoupon?.discountAmount ?? 0);
   const discountedSub     = parseFloat((subtotal - discount).toFixed(2));
-  const shipping          = discountedSub >= SHIPPING_THRESHOLD ? 0 : SHIPPING_COST;
-  const total             = discountedSub + shipping;
+  const { shipping, total } = estimateOrderTotal(subtotal, discount);
   const gst               = embeddedGst(total);
   // Display-only: checkout replaces this with the server's totalSavings.
   const mrpSavings        = cartMrpSavings(items);
+  const blocked           = hasPending || hasUnavailable;
+  const blockReason       = hasUnavailable
+    ? "An item in your cart is no longer available. Remove it to continue."
+    : hasPending ? "Updating prices…" : null;
+  const signInHref        = `${ROUTES.login}?redirect=${encodeURIComponent(ROUTES.checkout)}`;
 
-  async function handleApplyPromo() {
-    const code = promoInput.trim().toUpperCase();
-    if (!code) return;
-    setPromoError("");
-    setValidating(true);
-    try {
-      const coupon = await trackConnectivity(validateCoupon(code, subtotal, token, eligibleSubtotal(items), items));
-      setAppliedCoupon(coupon);
-      setPromoInput("");
-    } catch (err) {
-      setPromoError(err instanceof Error ? err.message : "Invalid coupon code");
-      setAppliedCoupon(null);
-    } finally {
-      setValidating(false);
-    }
-  }
-
-  function handleRemovePromo() {
-    setAppliedCoupon(null);
-    setPromoInput("");
-    setPromoError("");
-  }
+  const ctaClasses = "px-3 whitespace-nowrap rounded-xl font-bold text-sm flex items-center justify-center gap-2 bg-brand-orange hover:bg-brand-orange/90 text-brand-orange-foreground transition-all shadow-md shadow-brand-orange/20";
+  const checkoutLink = (size: string) => (
+    <Link
+      href={ROUTES.checkout}
+      aria-label="Proceed to Checkout"
+      aria-disabled={blocked}
+      tabIndex={blocked ? -1 : undefined}
+      onClick={(event) => { if (blocked) event.preventDefault(); }}
+      className={cn(blocked && "pointer-events-none opacity-60", size, ctaClasses)}
+    >
+      <span className="min-[400px]:hidden" aria-hidden="true">Checkout</span>
+      <span className="max-[399px]:hidden" aria-hidden="true">Proceed to Checkout</span>
+      <ArrowRight size={16} aria-hidden="true" />
+    </Link>
+  );
+  const signInLink = (size: string) => (
+    <Link href={signInHref} aria-label="Sign In to Checkout" className={cn(size, ctaClasses)}>
+      <span className="min-[400px]:hidden" aria-hidden="true">Sign in</span>
+      <span className="max-[399px]:hidden" aria-hidden="true">Sign In to Checkout</span>
+      <ArrowRight size={16} aria-hidden="true" />
+    </Link>
+  );
 
   if (!mounted) return <CartSkeleton />;
 
@@ -161,11 +163,11 @@ export default function CartPage() {
 
             <div className="divide-y divide-border">
               {items.map((item) => (
-                <div key={item.cartItemId} className="flex gap-4 p-5">
+                <div key={item.cartItemId} className="relative grid grid-cols-[5rem_minmax(0,1fr)] gap-x-4 p-4 sm:p-5">
                   {/* Image */}
                   <Link
                     href={ROUTES.product(item.product.categorySlug || slugify(item.product.categoryName) || "products", item.product.slug)}
-                    className="relative shrink-0 w-20 h-20 rounded-xl overflow-hidden bg-muted border border-border"
+                    className="relative shrink-0 w-20 h-20 self-start rounded-xl overflow-hidden bg-muted border border-border"
                   >
                     {item.product.thumbnailUrl ?? item.product.images[0] ? (
                       <SafeImage
@@ -183,14 +185,14 @@ export default function CartPage() {
                   </Link>
 
                   {/* Details */}
-                  <div className="flex-1 min-w-0">
+                  <div className="min-w-0">
                     <Link
                       href={ROUTES.product(item.product.categorySlug || slugify(item.product.categoryName) || "products", item.product.slug)}
-                      className="font-semibold text-sm hover:text-primary transition-colors line-clamp-1"
+                      className="font-semibold text-sm hover:text-primary transition-colors line-clamp-1 pr-9"
                     >
                       {item.product.name}
                     </Link>
-                    <div className="text-xs text-muted-foreground mt-1 space-y-0.5">
+                    <div className="text-xs text-muted-foreground mt-1 space-y-0.5 pr-9">
                       {item.config.sizeLabel && <p>{item.config.sizeLabel}</p>}
                       {(item.config.paperLabel || item.config.finishLabel || item.config.sides) && (
                         <p>
@@ -206,30 +208,31 @@ export default function CartPage() {
                       <p className="text-primary font-medium">{item.config.turnaroundLabel}</p>
                     </div>
 
-                    {/* Qty + price row — stacked on mobile, side-by-side on sm+ */}
-                    <div className="mt-3 space-y-2">
+                  </div>
+
+                  {/* Qty + price: full card width under the image below sm, in the details column from sm */}
+                  <div className="mt-3 space-y-2 min-w-0 max-sm:col-span-2 sm:col-start-2">
                       <LineRateStatus cartItemId={item.cartItemId} />
                       <CartLineQuantity item={item} onChange={(q) => updateQuantity(item.cartItemId, q)} />
-                      <div className="flex items-center justify-between">
+                      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
                         <PriceDisplay
                           variant="line"
                           prefix="×"
                           {...cartLinePrice(item)}
                         />
-                        <p className="font-heading font-bold text-base">
+                        <p className="shrink-0 ml-auto font-heading font-bold text-base">
                           {item.pricePending && !unavailableIds.includes(item.cartItemId) && !rateErrorIds.includes(item.cartItemId) ? <span className="text-sm font-medium text-muted-foreground">Updating price…</span> : formatPrice(item.totalPrice)}
                         </p>
                       </div>
-                    </div>
                   </div>
 
                   {/* Remove */}
                   <button
                     onClick={() => removeItem(item.cartItemId)}
                     aria-label={`Remove ${item.product.name}`}
-                    className="shrink-0 self-start p-1.5 text-muted-foreground hover:text-destructive transition-colors"
+                    className="absolute top-2 right-2 size-11 flex items-center justify-center text-muted-foreground hover:text-destructive transition-colors"
                   >
-                    <Trash2 size={15} />
+                    <Trash2 size={16} />
                   </button>
                 </div>
               ))}
@@ -255,6 +258,16 @@ export default function CartPage() {
             </div>
 
             <div className="p-5 space-y-4">
+              <CouponRow
+                items={items}
+                subtotal={subtotal}
+                token={token}
+                discount={discount}
+                eligibleItemIds={appliedCoupon?.eligibleItemIds}
+                eligibleLineIndexes={appliedCoupon?.eligibleLineIndexes}
+                scope={appliedCoupon?.scope}
+              />
+
               {/* Line items */}
               <div className="space-y-2.5 text-sm">
                 <div className="flex justify-between">
@@ -265,14 +278,7 @@ export default function CartPage() {
                 {appliedCoupon && (
                   <>
                     <div className="flex justify-between text-success">
-                      <div>
-                        <span className="font-medium">Coupon ({appliedCoupon.code})</span>
-                        <p className="text-[10px] text-success/70">
-                          {appliedCoupon.discountType === "percentage"
-                            ? `${appliedCoupon.discountValue}% off`
-                            : `Flat ${formatPrice(appliedCoupon.discountValue)} off`}
-                        </p>
-                      </div>
+                      <span className="font-medium">Coupon discount</span>
                       <span className="font-bold">−{formatPrice(discount)}</span>
                     </div>
                     <div className="flex justify-between border-t border-dashed border-border pt-2">
@@ -287,8 +293,8 @@ export default function CartPage() {
                     <span className={cn(shipping === 0 ? "text-success" : "text-muted-foreground")}>Shipping</span>
                     <p className="text-[10px] text-muted-foreground">
                       {shipping === 0
-                        ? "Free — above ₹999"
-                        : `Add ${formatPrice(SHIPPING_THRESHOLD - discountedSub)} for free`}
+                        ? "Free — items total ₹999 or more"
+                        : `Add ${formatPrice(amountToFreeShipping(subtotal))} of items for free shipping`}
                     </p>
                   </div>
                   <span className={cn("font-medium", shipping === 0 && "text-success")}>
@@ -310,84 +316,18 @@ export default function CartPage() {
 
               <SavingsSummary
                 variant="inline"
-                savings={{ total: cartTotalSavings(items, discount), mrp: mrpSavings, coupon: discount, couponCode: appliedCoupon?.code }}
+                savings={{ total: cartTotalSavings(items, discount), mrp: mrpSavings, coupon: discount }}
               />
 
-              {/* Coupon input */}
-              {appliedCoupon ? (
-                <div className="flex items-center gap-2 p-3 rounded-xl bg-success/5 border border-success/30">
-                  <CheckCircle2 size={14} className="text-success shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold text-success">{appliedCoupon.code} applied</p>
-                    <p className="text-[11px] text-muted-foreground truncate">{appliedCoupon.description}</p>
-                    <CouponScopeNote items={items} eligibleItemIds={appliedCoupon.eligibleItemIds} eligibleLineIndexes={appliedCoupon.eligibleLineIndexes} scope={appliedCoupon.scope} />
-                    <CouponMinNote coupon={appliedCoupon} />
-                  </div>
-                  <button onClick={handleRemovePromo} aria-label={`Remove coupon ${appliedCoupon.code}`} className="p-1 text-muted-foreground hover:text-destructive transition-colors shrink-0">
-                    <XCircle size={14} aria-hidden="true" />
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-1.5">
-                  <div className="flex gap-2">
-                    <div className="relative flex-1">
-                      <Tag size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                      <input
-                        type="text"
-                        value={promoInput}
-                        onChange={(e) => { setPromoInput(e.target.value.toUpperCase()); setPromoError(""); }}
-                        onKeyDown={(e) => e.key === "Enter" && handleApplyPromo()}
-                        placeholder="Coupon code"
-                        className={cn(
-                          "w-full h-9 pl-9 pr-3 rounded-lg border bg-background text-sm font-mono tracking-widest",
-                          "focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-colors",
-                          promoError ? "border-destructive" : "border-border"
-                        )}
-                      />
-                    </div>
-                    <button
-                      onClick={handleApplyPromo}
-                      disabled={validating || !promoInput.trim()}
-                      className="h-9 px-3 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-60 flex items-center gap-1.5"
-                    >
-                      {validating ? <Loader2 size={13} className="animate-spin" /> : "Apply"}
-                    </button>
-                  </div>
-                  {promoError && <p className="text-xs text-destructive">{promoError}</p>}
-                </div>
-              )}
-
-              {/* Checkout CTA */}
-              {isAuthenticated ? (
-                <Link
-                  href={ROUTES.checkout}
-                  aria-disabled={hasPending || hasUnavailable}
-                  className={cn(
-                    (hasPending || hasUnavailable) && "pointer-events-none opacity-60",
-                    "w-full h-11 rounded-xl font-bold text-sm flex items-center justify-center gap-2",
-                    "bg-brand-orange hover:bg-brand-orange/90 text-brand-orange-foreground",
-                    "transition-all shadow-md shadow-brand-orange/20"
-                  )}
-                >
-                  Proceed to Checkout <ArrowRight size={16} />
-                </Link>
-              ) : (
+              {/* Checkout CTA: in the sticky bar below lg, here on desktop */}
+              {blockReason && !isMobile && <p role="status" className="text-xs text-center text-muted-foreground">{blockReason}</p>}
+              {!isMobile && (isAuthenticated ? checkoutLink("w-full h-11") : (
                 <div className="space-y-2">
-                  <Link
-                    href={`${ROUTES.login}?redirect=${encodeURIComponent(ROUTES.checkout)}`}
-                    className={cn(
-                      "w-full h-11 rounded-xl font-bold text-sm flex items-center justify-center gap-2",
-                      "bg-brand-orange hover:bg-brand-orange/90 text-brand-orange-foreground",
-                      "transition-all shadow-md shadow-brand-orange/20"
-                    )}
-                  >
-                    Sign In to Checkout <ArrowRight size={16} />
-                  </Link>
-                  <p className="text-xs text-center text-muted-foreground">
-                    New here? Sign in with your mobile number or Google to create your account and place your order
-                  </p>
+                  {signInLink("w-full h-11")}
+                  <p className="text-xs text-center text-muted-foreground">{SIGN_IN_HELP}</p>
                 </div>
-              )}
+              ))}
+              {isMobile && !isAuthenticated && <p className="text-xs text-center text-muted-foreground">{SIGN_IN_HELP}</p>}
 
               <div className="flex items-center justify-center gap-4">
                 {["Visa", "Mastercard", "UPI", "COD"].map((m) => (
@@ -400,6 +340,15 @@ export default function CartPage() {
           </div>
         </div>
       </div>
+
+      {isMobile && (
+        <StickyCtaBar
+          total={hasPending ? "Updating…" : formatPrice(total)}
+          note={blockReason ?? (isAuthenticated ? undefined : "New? Sign in with your mobile number or Google to order.")}
+        >
+          {isAuthenticated ? checkoutLink("w-full h-12") : signInLink("w-full h-12")}
+        </StickyCtaBar>
+      )}
     </div>
   );
 }

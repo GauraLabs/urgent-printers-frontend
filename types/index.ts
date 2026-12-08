@@ -303,6 +303,8 @@ export interface AppliedCoupon {
   description: string | null;
   message: string;          // user-friendly message shown directly in UI
   appliesToDiscountedItems?: boolean;
+  /** The server limited the discount so the order total stays at the minimum payable. */
+  discountCapped?: boolean;
   minOrderAmount?: number;
   // Absent on a backend that predates coupon scoping (then every line is eligible).
   eligibleItemIds?: string[];
@@ -353,6 +355,8 @@ export interface CreateOrderAddress {
 
 export interface CreateOrderRequest {
   whatsappOptIn?: true;
+  /** Resend after 409 recent_duplicate_order to order anyway. */
+  confirmDuplicate?: true;
   items: CreateOrderItem[];
   shippingAddress: CreateOrderAddress;
   paymentMethod: "cod" | "online";
@@ -533,6 +537,10 @@ export interface Order {
   statusHistory: OrderStatusEvent[];
   placedAt: string;
   updatedAt: string;
+  /** ISO time the unpaid online order stops being payable; null/absent when not applicable (or an older backend). */
+  paymentExpiresAt?: string | null;
+  /** POST /orders returned an existing payable order for an equivalent cart. */
+  reused?: boolean;
 }
 
 // Compact order shape for the orders list page
@@ -545,6 +553,7 @@ export interface OrderCard {
   totalAmount: number;
   placedAt: string;
   items: OrderListItem[];
+  paymentExpiresAt?: string | null;
 }
 
 // ─── Review ───────────────────────────────────────────────────────────────────

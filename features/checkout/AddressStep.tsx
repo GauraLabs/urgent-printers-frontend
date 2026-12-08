@@ -17,7 +17,10 @@ import { useAuthStore } from "@/features/auth/store";
 import { getAddresses, createAddress } from "@/lib/api";
 import { trackConnectivity } from "@/features/site-status/trackConnectivity";
 import { lookupPincode } from "@/lib/pincode";
-import { cn } from "@/lib/utils";
+import { cn, formatPrice } from "@/lib/utils";
+import { useMediaQuery, BELOW_LG_QUERY } from "@/hooks/useMediaQuery";
+import { StickyCtaBar } from "./StickyCtaBar";
+import { STEP_HEADING_ID } from "./stepHeading";
 import type { Address } from "@/types";
 
 // ─── New address inline form ──────────────────────────────────────────────────
@@ -84,14 +87,9 @@ function NewAddressForm({
     }
   }
 
-  const inputBase = cn(
-    "w-full rounded-xl border px-3 py-2.5 text-sm bg-background",
-    "focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-colors"
-  );
-
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 p-4 rounded-2xl border border-border bg-card shadow-sm">
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3">
         <FormField label="Label" placeholder="Home / Office" error={errors.label?.message} {...register("label")} />
         <FormField label="Full name" required error={errors.fullName?.message} {...register("fullName")} />
       </div>
@@ -106,24 +104,20 @@ function NewAddressForm({
       <FormField label="Address line 2" placeholder="Area, Landmark (optional)" error={errors.line2?.message} {...register("line2")} />
 
       {/* PIN → auto-fills city + state */}
-      <div className="grid grid-cols-3 gap-3">
-        <div>
-          <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">
-            PIN Code <span className="text-destructive">*</span>
-          </label>
-          <div className="relative">
-            <input
-              type="text" inputMode="numeric" maxLength={6} placeholder="400050"
-              className={cn(inputBase, "pr-8", errors.postalCode ? "border-destructive" : "border-border hover:border-primary/40")}
-              {...register("postalCode")}
-            />
-            <div className="absolute right-2.5 top-1/2 -translate-y-1/2">
-              {pincodeStatus === "loading" && <Loader2 size={13} className="animate-spin text-muted-foreground" />}
-              {pincodeStatus === "valid"   && <CheckCircle2 size={13} className="text-success" />}
-              {pincodeStatus === "invalid" && <XCircle      size={13} className="text-destructive" />}
-            </div>
-          </div>
-          {errors.postalCode && <p className="text-destructive text-xs mt-1">{errors.postalCode.message}</p>}
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div className="col-span-2 sm:col-span-1">
+          <FormField
+            label="PIN Code" required inputMode="numeric" maxLength={6} placeholder="400050"
+            error={errors.postalCode?.message}
+            adornment={
+              <>
+                {pincodeStatus === "loading" && <Loader2 size={13} className="animate-spin text-muted-foreground" />}
+                {pincodeStatus === "valid"   && <CheckCircle2 size={13} className="text-success" />}
+                {pincodeStatus === "invalid" && <XCircle      size={13} className="text-destructive" />}
+              </>
+            }
+            {...register("postalCode")}
+          />
         </div>
         <FormField label="City" placeholder="Auto-filled" required error={errors.city?.message} {...register("city")} />
         <FormField label="State" placeholder="Auto-filled" required error={errors.state?.message} {...register("state")} />
@@ -153,11 +147,21 @@ function NewAddressForm({
 
 // ─── Address step ─────────────────────────────────────────────────────────────
 
+type StepAddress = Omit<Address, "id" | "userId" | "isDefault">;
+
 interface AddressStepProps {
-  onNext: (address: Omit<Address, "id" | "userId" | "isDefault">) => void;
+  onNext: (address: StepAddress) => void;
+  /** The address already chosen, preselected when returning to this step with Back. */
+  initialAddress?: StepAddress | null;
+  /** Cart total shown in the mobile bottom bar. */
+  estimatedTotal?: number;
 }
 
-export function AddressStep({ onNext }: AddressStepProps) {
+const sameAddress = (a: Address, b: StepAddress): boolean =>
+  a.fullName === b.fullName && a.phone === b.phone && a.line1 === b.line1 && (a.line2 ?? "") === (b.line2 ?? "") && a.postalCode === b.postalCode;
+
+export function AddressStep({ onNext, initialAddress, estimatedTotal }: AddressStepProps) {
+  const isMobile = useMediaQuery(BELOW_LG_QUERY);
   const user  = useAuthStore((s) => s.user);
   const token = useAuthStore((s) => s.token);
 
@@ -171,12 +175,14 @@ export function AddressStep({ onNext }: AddressStepProps) {
     trackConnectivity(getAddresses(user.id, token))
       .then((data) => {
         setAddresses(data);
-        const def = data.find((a) => a.isDefault) ?? data[0];
+        const def = (initialAddress && data.find((a) => sameAddress(a, initialAddress))) || data.find((a) => a.isDefault) || data[0];
         if (def) setSelectedId(def.id);
         if (data.length === 0) setShowNew(true);
       })
       .catch(() => toast.error("Failed to load addresses"))
       .finally(() => setLoading(false));
+    // initialAddress only seeds the first selection
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, user]);
 
   function handleContinueWithSaved() {
@@ -195,19 +201,26 @@ export function AddressStep({ onNext }: AddressStepProps) {
     onNext(rest);
   }
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-16">
-        <Loader2 size={24} className="animate-spin text-primary" />
-      </div>
-    );
-  }
+  const continueButton = (size: string) => (
+    <button
+      onClick={handleContinueWithSaved}
+      disabled={!selectedId}
+      className={cn(
+        size,
+        "rounded-xl font-semibold text-sm flex items-center justify-center gap-2",
+        "bg-brand-orange hover:bg-brand-orange/90 text-brand-orange-foreground",
+        "disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+      )}
+    >
+      Continue to Payment <ArrowRight size={16} />
+    </button>
+  );
 
   return (
     <div className="space-y-5">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="font-heading font-bold text-lg">Delivery Address</h2>
+          <h2 id={STEP_HEADING_ID} tabIndex={-1} className="font-heading font-bold text-lg outline-none">Delivery Address</h2>
           <p className="text-muted-foreground text-sm mt-1">Where should we deliver your prints?</p>
         </div>
         <Link
@@ -218,7 +231,13 @@ export function AddressStep({ onNext }: AddressStepProps) {
         </Link>
       </div>
 
-      {!showNew && (
+      {loading && (
+        <div className="flex items-center justify-center py-16">
+          <Loader2 size={24} className="animate-spin text-primary" />
+        </div>
+      )}
+
+      {!loading && !showNew && (
         <div className="space-y-3">
           {addresses.map((addr) => (
             <SelectableCard
@@ -260,27 +279,23 @@ export function AddressStep({ onNext }: AddressStepProps) {
             Add a new address
           </button>
 
-          <button
-            onClick={handleContinueWithSaved}
-            disabled={!selectedId}
-            className={cn(
-              "w-full h-11 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 mt-2",
-              "bg-brand-orange hover:bg-brand-orange/90 text-brand-orange-foreground",
-              "disabled:opacity-50 disabled:cursor-not-allowed transition-all"
-            )}
-          >
-            Continue to Payment <ArrowRight size={16} />
-          </button>
+          {!isMobile && <div className="mt-2">{continueButton("w-full h-11")}</div>}
         </div>
       )}
 
-      {showNew && token && user && (
+      {!loading && showNew && token && user && (
         <NewAddressForm
           onSave={handleNewAddressSaved}
           onCancel={() => { setShowNew(false); if (addresses.length === 0) return; }}
           token={token}
           userId={user.id}
         />
+      )}
+
+      {isMobile && !loading && !showNew && (
+        <StickyCtaBar total={estimatedTotal !== undefined ? formatPrice(estimatedTotal) : undefined}>
+          {continueButton("w-full h-12")}
+        </StickyCtaBar>
       )}
     </div>
   );

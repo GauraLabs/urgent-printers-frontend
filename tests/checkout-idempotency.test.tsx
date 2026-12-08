@@ -10,11 +10,12 @@ const api = vi.hoisted(() => ({
   createOrder: vi.fn(),
   previewOrder: vi.fn(),
   verifyPayment: vi.fn(),
+  getOrderById: vi.fn(),
 }));
 const replace = vi.hoisted(() => vi.fn());
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }));
 
-vi.mock("@/lib/api", () => ({ ...api, isPriceChangedError, isQuantityLimitError: () => false, isCodUnavailableError: () => false, getCart: vi.fn(), getSiteStatus: vi.fn() }));
+vi.mock("@/lib/api", () => ({ ...api, getOrderOrGone: async (...a: unknown[]) => (await (api.getOrderById as (...x: unknown[]) => unknown)(...a)) ?? null, isPriceChangedError, isQuantityLimitError: () => false, isCodUnavailableError: () => false, getCart: vi.fn(), getSiteStatus: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("@/features/site-status/trackConnectivity", () => ({ trackConnectivity: <T,>(p: Promise<T>) => p }));
@@ -33,6 +34,11 @@ import { CheckoutPageClient } from "@/features/checkout/CheckoutPageClient";
 import { useCartStore } from "@/features/cart/store";
 import { useAuthStore } from "@/features/auth/store";
 
+const orderLineFor = (l: ReturnType<typeof useCartStore.getState>["items"][number]) => ({
+  productId: l.product.id, quantity: l.config.quantity, sizeLabel: l.config.sizeLabel, paperLabel: l.config.paperLabel,
+  finishLabel: l.config.finishLabel, sides: l.config.sides, turnaroundLabel: l.config.turnaroundLabel,
+  artworkFileKey: l.config.artworkFileKey, templateData: l.config.templateData,
+});
 const matching = mapPreview({
   ...previewRepriced,
   pricing: { ...previewRepriced.pricing, totalAmount: "949.00" },
@@ -102,7 +108,7 @@ describe("checkout Idempotency-Key", () => {
     await waitFor(() => expect(replace).toHaveBeenCalled());
   }, 12000);
 
-  it("a mapping failure after a 2xx is not 'connection lost': points to My Orders and keeps the key", async () => {
+  it("a mapping failure after a 2xx is not 'connection lost': says the same order can be retried, and keeps the key", async () => {
     const user = userEvent.setup();
     api.previewOrder.mockResolvedValue(matching);
     api.createOrder
@@ -112,8 +118,8 @@ describe("checkout Idempotency-Key", () => {
     await user.click(await reachReview(user));
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith(
-        "Your order may have been created — please check My Orders before trying again.",
-        expect.objectContaining({ action: expect.objectContaining({ label: "My Orders" }) })
+        expect.stringMatching(/same order, so you won't be charged twice/),
+        expect.not.objectContaining({ action: expect.anything() })
       )
     );
     expect(toast.error).not.toHaveBeenCalledWith(expect.stringMatching(/Connection lost/), expect.anything());
@@ -141,31 +147,59 @@ describe("checkout Idempotency-Key", () => {
     expect(keyOf(2)).not.toBe(keyOf(1));
   });
 
-  it("previous_payment_completed clears the cart and goes to that order", async () => {
+  it("previous_payment_completed goes to that order's confirmation and clears a cart that matches it", async () => {
     const user = userEvent.setup();
     api.previewOrder.mockResolvedValue(matching);
+    const cartLine = useCartStore.getState().items[0];
+    api.getOrderById.mockResolvedValue({ items: [orderLineFor(cartLine)], paymentStatus: "paid" });
     api.createOrder.mockRejectedValueOnce(
       new ApiError("x", 409, "previous_payment_completed", { error: "previous_payment_completed", detail: { order_id: "77", order_number: "UP-77" } })
     );
     await user.click(await reachReview(user));
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/account/orders/77"));
-    expect(toast.success).toHaveBeenCalledWith(expect.stringContaining("order #UP-77 went through"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/checkout/confirmation/77"));
     expect(useCartStore.getState().items).toHaveLength(0);
   });
 
-  it("previous_payment_pending warns, keeps the cart and creates nothing new", async () => {
+  it("previous_payment_completed leaves a different cart alone", async () => {
     const user = userEvent.setup();
     api.previewOrder.mockResolvedValue(matching);
+    api.getOrderById.mockResolvedValue({ items: [{ productId: "other", quantity: 5 }], paymentStatus: "paid" });
     api.createOrder.mockRejectedValueOnce(
-      new ApiError("x", 409, "previous_payment_pending", { error: "previous_payment_pending", order_id: 78, order_number: "UP-78" })
+      new ApiError("x", 409, "previous_payment_completed", { error: "previous_payment_completed", extra: { orderId: "77", orderNumber: "UP-77" } })
     );
     await user.click(await reachReview(user));
-    await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("order #UP-78 is still being processed by the bank"), expect.anything())
-    );
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/checkout/confirmation/77"));
+    expect(useCartStore.getState().items).toHaveLength(1);
+  });
+
+  it("previous_payment_unknown shows an inline note, creates nothing, never locks Pay, and is not a degraded-site signal", async () => {
+    const user = userEvent.setup();
+    api.previewOrder.mockResolvedValue(matching);
+    api.createOrder.mockRejectedValueOnce(new ApiError("x", 503, "previous_payment_unknown", { error: "previous_payment_unknown", extra: { orderId: "78", orderNumber: "UP-78" } }));
+    await user.click(await reachReview(user));
+    expect(await screen.findByText("We couldn't check your earlier payment. Please try again in a moment.")).toBeInTheDocument();
+    expect(api.getOrderById).not.toHaveBeenCalled();
+    expect(screen.queryByText("Checking your payment…")).toBeNull();
+    expect(screen.getByRole("button", { name: /Place Order/ })).toBeEnabled();
+    expect(sessionStorage.length).toBe(0);
+    expect(screen.queryByText(/My Orders/)).toBeNull();
+  });
+
+  it.each([
+    ["previous_payment_pending", 409],
+  ])("%s shows 'Checking your payment…', keeps Pay locked and the cart, and never points at My Orders", async (code, httpStatus) => {
+    const user = userEvent.setup();
+    api.previewOrder.mockResolvedValue(matching);
+    api.getOrderById.mockResolvedValue({ paymentStatus: "pending", status: "placed" });
+    api.createOrder.mockRejectedValueOnce(new ApiError("x", httpStatus, code, { error: code, extra: { orderId: "78", orderNumber: "UP-78" } }));
+    await user.click(await reachReview(user));
+    expect(await screen.findByText("Checking your payment…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Checking payment/ })).toBeDisabled();
     expect(replace).not.toHaveBeenCalled();
     expect(useCartStore.getState().items).toHaveLength(1);
-    await waitFor(() => expect(screen.getByRole("button", { name: /Place Order/ })).toBeEnabled());
+    expect(api.createOrder).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/My Orders/)).toBeNull();
+    expect(toast.error).not.toHaveBeenCalledWith(expect.stringMatching(/My Orders/), expect.anything());
   });
 
   it("a double tap sends one create request", async () => {
