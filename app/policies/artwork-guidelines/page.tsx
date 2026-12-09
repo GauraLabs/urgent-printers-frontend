@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { POLICIES_LAST_UPDATED } from "@/lib/constants/shipping";
 export const metadata: Metadata = {
   title: "Artwork Guidelines",
   description:
@@ -9,6 +10,7 @@ export default function ArtworkGuidelinesPage() {
   return (
     <article>
       <h1>Artwork Guidelines</h1>
+      <p className="text-sm text-muted-foreground">Last updated: {POLICIES_LAST_UPDATED}</p>
       <p>Following these guidelines ensures your prints come out exactly as you intended.</p>
       <h2>Resolution</h2>
       <ul>

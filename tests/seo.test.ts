@@ -124,6 +124,7 @@ describe("json-ld builders", () => {
     expect(ld.contactPoint).toEqual({
       "@type": "ContactPoint",
       telephone: "+91-95281-91807",
+      email: "support@urgentprinters.com",
       contactType: "customer service",
       areaServed: "IN",
       availableLanguage: ["en", "hi"],

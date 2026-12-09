@@ -4,7 +4,7 @@ import { SectionHeading } from "@/components/common/SectionHeading";
 const STEPS = [
   { icon: Settings2,   title: "Configure Your Product", description: "Choose size, paper, finish, quantity, and turnaround. The price updates live as you build your order." },
   { icon: UploadCloud, title: "Upload Your Artwork",    description: "Upload a print-ready PDF, AI, or PSD file. Need help? Design for free on Canva and export direct to us." },
-  { icon: Printer,     title: "We Print & Quality-Check", description: "Your job goes to press and every item is checked before packing. Standard, rush, and overnight options available." },
+  { icon: Printer,     title: "We Print & Quality-Check", description: "Your job goes to press and every item is checked before packing. Choose the turnaround that suits you on each product." },
   { icon: PackageCheck,title: "Delivered to Your Door", description: "Carefully packed and shipped to your address. Track your order in real time from your account dashboard." },
 ];
 

@@ -8,7 +8,7 @@ import {
   SHIPPING_THRESHOLD,
   STANDARD_TRANSIT_DAYS,
 } from "@/lib/constants/shipping";
-import { SITE_URL, SITE_NAME, absoluteUrl, CONTACT_PHONE_E164_DASHED } from "@/lib/seo/site";
+import { SITE_URL, SITE_NAME, absoluteUrl, CONTACT_PHONE_E164_DASHED, SUPPORT_EMAIL } from "@/lib/seo/site";
 
 export { SITE_URL };
 
@@ -63,7 +63,8 @@ export function buildShippingDetails(
  * delivery. A finite window is the truthful category: MerchantReturnNotPermitted would
  * deny the defect remedy, and the schema has no "defects only" category, so the
  * restriction is stated in `description` and the linked policy page. No returnMethod
- * is given because the policy asks for photos by email, not a mailed return.
+ * is given because the policy asks for photos by email, not a mailed return, and no returnFees
+ * because who pays return shipping is not decided (FreeReturn would be a promise we do not make).
  */
 export function buildMerchantReturnPolicy(siteUrl: string = SITE_URL): Record<string, unknown> {
   return {
@@ -71,11 +72,10 @@ export function buildMerchantReturnPolicy(siteUrl: string = SITE_URL): Record<st
     applicableCountry: "IN",
     returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
     merchantReturnDays: RETURN_WINDOW_DAYS,
-    returnFees: "https://schema.org/FreeReturn",
     refundType: "https://schema.org/FullRefund",
     merchantReturnLink: absoluteUrl("/policies/returns", siteUrl),
     description:
-      "Personalised prints cannot be returned for change of mind. Damaged, defective or not-as-approved items reported within 7 days of delivery are reprinted or refunded in full.",
+      "Personalised prints cannot be returned for change of mind. Damaged, defective or not-as-approved items reported within 7 days of delivery are reprinted or refunded in full, to the original payment method.",
   };
 }
 
@@ -215,6 +215,7 @@ export function buildOrganizationJsonLd(siteUrl: string = SITE_URL): Record<stri
     contactPoint: {
       "@type": "ContactPoint",
       telephone: CONTACT_PHONE_E164_DASHED,
+      email: SUPPORT_EMAIL,
       contactType: "customer service",
       areaServed: "IN",
       availableLanguage: ["en", "hi"],
