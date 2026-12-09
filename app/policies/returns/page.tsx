@@ -18,7 +18,15 @@ export default function ReturnsPage() {
       <p>Every print is made to your specification, so we cannot accept returns because you changed your mind. We do stand behind our quality: if something is wrong with what we made, we put it right.</p>
 
       <h2>Damaged, Defective or Not As Approved</h2>
-      <p>If your order arrives damaged, defective, or different from the artwork you approved, tell us within <strong>{RETURN_WINDOW_DAYS} days of delivery</strong> with photos. We will reprint it or refund you in full. If we need the item back, we will tell you; you don&apos;t need to send anything unless we ask.</p>
+      <p>If your order arrives damaged, defective, or different from the artwork you approved, tell us within <strong>{RETURN_WINDOW_DAYS} days of delivery</strong>. Email or call us with your order number and photos. We usually decide from the photos within 2 business days. We will then reprint it or refund you in full.</p>
+      <ul>
+        <li><strong>Usually nothing needs to be sent back.</strong> Your refund or reprint does not wait for a return.</li>
+        <li><strong>If we do need the item back,</strong> we arrange a free pickup from your address through our courier partner, at our cost. There is no return label or packaging charge for you. Hand the parcel over when the courier comes.</li>
+        <li>Please keep the item until we confirm whether we need it.</li>
+        <li><strong>Refund:</strong> started within {REFUND_START_BUSINESS_DAYS.min}–{REFUND_START_BUSINESS_DAYS.max} business days of approval (see How Refunds Are Paid).</li>
+        <li><strong>Reprint:</strong> dispatched within the product&apos;s usual production time, with no extra delivery charge.</li>
+        <li><strong>Change of mind:</strong> not accepted, because every print is made to your order.</li>
+      </ul>
 
       <h2>Artwork Errors</h2>
       <p>We are not responsible for mistakes in artwork you approved (spelling, wrong colours in your files, and so on). Please check your proof carefully before approving it.</p>
@@ -41,7 +49,7 @@ export default function ReturnsPage() {
       <ul>
         <li>Online payments are refunded to the original payment method (card, UPI, net banking or wallet).</li>
         <li>Cash on Delivery orders are refunded by bank transfer or UPI. We will ask you for the details.</li>
-        <li>We start your refund within {REFUND_START_BUSINESS_DAYS.min}–{REFUND_START_BUSINESS_DAYS.max} business days of approving it. Your bank may then take a further {BANK_REFUND_BUSINESS_DAYS.min}–{BANK_REFUND_BUSINESS_DAYS.max} business days to show it.</li>
+        <li>This applies to quality refunds and cancellations alike: we start the refund within {REFUND_START_BUSINESS_DAYS.min}–{REFUND_START_BUSINESS_DAYS.max} business days of approving it. Your bank may then take a further {BANK_REFUND_BUSINESS_DAYS.min}–{BANK_REFUND_BUSINESS_DAYS.max} business days to show it.</li>
       </ul>
 
       <h2>How to Claim</h2>

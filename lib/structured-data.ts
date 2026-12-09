@@ -62,9 +62,9 @@ export function buildShippingDetails(
  * not-as-approved prints are reprinted or refunded in full when reported within 7 days of
  * delivery. A finite window is the truthful category: MerchantReturnNotPermitted would
  * deny the defect remedy, and the schema has no "defects only" category, so the
- * restriction is stated in `description` and the linked policy page. No returnMethod
- * is given because the policy asks for photos by email, not a mailed return, and no returnFees
- * because who pays return shipping is not decided (FreeReturn would be a promise we do not make).
+ * restriction is stated in `description` and the linked policy page. When an item must come
+ * back we arrange a free courier pickup at our cost (ReturnByMail + FreeReturn); usually
+ * nothing is sent back.
  */
 export function buildMerchantReturnPolicy(siteUrl: string = SITE_URL): Record<string, unknown> {
   return {
@@ -72,10 +72,12 @@ export function buildMerchantReturnPolicy(siteUrl: string = SITE_URL): Record<st
     applicableCountry: "IN",
     returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
     merchantReturnDays: RETURN_WINDOW_DAYS,
+    returnMethod: "https://schema.org/ReturnByMail",
+    returnFees: "https://schema.org/FreeReturn",
     refundType: "https://schema.org/FullRefund",
     merchantReturnLink: absoluteUrl("/policies/returns", siteUrl),
     description:
-      "Personalised prints cannot be returned for change of mind. Damaged, defective or not-as-approved items reported within 7 days of delivery are reprinted or refunded in full, to the original payment method.",
+      "Personalised prints cannot be returned for change of mind. Damaged, defective or not-as-approved items reported within 7 days of delivery (with photos) are reprinted or refunded in full to the original payment method. Usually nothing needs to be sent back; if we need the item, we arrange a free pickup at our cost.",
   };
 }
 

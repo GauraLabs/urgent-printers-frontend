@@ -24,7 +24,7 @@ describe("policy pages", () => {
 
   it("no page promises things the shop does not do", () => {
     const all = Object.values(pages).map(text).join("\n");
-    for (const banned of [/rush/i, /overnight/i, /delhivery/i, /blue\s?dart/i, /dtdc/i, /payu/i, /\bsms\b/i, /30 days/i, /GST at the applicable rate will be added/i, /free pickup/i, /free return/i]) {
+    for (const banned of [/rush/i, /overnight/i, /delhivery/i, /blue\s?dart/i, /dtdc/i, /payu/i, /\bsms\b/i, /30 days/i, /GST at the applicable rate will be added/i]) {
       expect(all, String(banned)).not.toMatch(banned);
     }
   });
@@ -38,7 +38,7 @@ describe("policy pages", () => {
     expect(shippingMeta.description).not.toMatch(/rush|overnight/i);
   });
 
-  it("returns: the agreed terms, refund timings, 30-minute window, and no pickup promise", () => {
+  it("returns: the agreed terms, return logistics, refund timings and 30-minute window", () => {
     const t = text(ReturnsPage);
     expect(t).toContain("within 7 days of delivery");
     expect(t).toContain("Order Placed");
@@ -50,7 +50,15 @@ describe("policy pages", () => {
     expect(t).toContain(`${BANK_REFUND_BUSINESS_DAYS.min}–${BANK_REFUND_BUSINESS_DAYS.max} business days`);
     expect(t).toContain("original payment method");
     expect(t).toContain("bank transfer or UPI");
-    expect(t).toContain("If we need the item back, we will tell you");
+    expect(t).toContain("We usually decide from the photos within 2 business days");
+    expect(t).toContain("Usually nothing needs to be sent back");
+    expect(t).toContain("does not wait for a return");
+    expect(t).toContain("we arrange a free pickup from your address through our courier partner, at our cost");
+    expect(t).toContain("no return label or packaging charge");
+    expect(t).toContain("keep the item until we confirm whether we need it");
+    expect(t).toContain("dispatched within the product's usual production time, with no extra delivery charge");
+    expect(t).toContain("Change of mind: not accepted");
+    expect(t).toContain("This applies to quality refunds and cancellations alike");
     expect(t).toContain("Arvind Sharma");
     expect(returnsMeta.description).toBeTruthy();
     const { container } = render(<ReturnsPage />);
