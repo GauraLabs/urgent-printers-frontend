@@ -98,7 +98,7 @@ describe("merchant listing fields", () => {
     expect(offerOf({ ...base, turnaroundOptions }).shippingDetails.deliveryTime.handlingTime).toMatchObject({ minValue: 4, maxValue: 4 });
     expect(buildShippingDetails(100, [])).toMatchObject({ deliveryTime: { handlingTime: { minValue: 2, maxValue: 3 } } });
   });
-  it("return policy is a 7-day finite window with full refunds, no free-return promise, linked to the policy page", () => {
+  it("return policy is a 7-day finite window, free return by courier pickup, full refund, linked to the policy page", () => {
     const r = offerOf(base).hasMerchantReturnPolicy;
     expect(r).toEqual(buildMerchantReturnPolicy("https://x.test"));
     expect(r).toMatchObject({
@@ -106,12 +106,14 @@ describe("merchant listing fields", () => {
       applicableCountry: "IN",
       returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
       merchantReturnDays: 7,
+      returnFees: "https://schema.org/FreeReturn",
+      returnMethod: "https://schema.org/ReturnByMail",
       refundType: "https://schema.org/FullRefund",
       merchantReturnLink: "https://x.test/policies/returns",
     });
-    expect(r).not.toHaveProperty("returnFees");
-    expect(r).not.toHaveProperty("returnMethod");
     expect(String(r.description)).toMatch(/original payment method/);
+    expect(String(r.description)).toMatch(/free pickup at our cost/);
+    expect(Object.keys(r).sort()).toEqual(["@type", "applicableCountry", "description", "merchantReturnDays", "merchantReturnLink", "refundType", "returnFees", "returnMethod", "returnPolicyCategory"]);
   });
   it("organization has a customer-service contactPoint with the real phone and support email", () => {
     const org = buildOrganizationJsonLd("https://x.test") as { contactPoint: Record<string, unknown> };
