@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { POLICIES_LAST_UPDATED } from "@/lib/constants/shipping";
 import { CookiePreferencesManager } from "./CookiePreferencesManager";
 
 export const metadata: Metadata = {
@@ -12,7 +13,7 @@ export default function CookiesPage() {
   return (
     <article>
       <h1>Cookie Policy</h1>
-      <p className="text-sm text-muted-foreground">Last updated: July 2026</p>
+      <p className="text-sm text-muted-foreground">Last updated: {POLICIES_LAST_UPDATED}</p>
       <p>We use cookies and similar technologies to operate our website and improve your experience.</p>
       <h2>What Are Cookies</h2>
       <p>Cookies are small text files stored on your device. They help us remember your preferences and understand how you use our site.</p>

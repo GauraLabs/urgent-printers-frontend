@@ -23,7 +23,7 @@ interface FiltersDrawerProps {
 
 export function FiltersDrawer({ categories, showCategoryFilter, disabled }: FiltersDrawerProps) {
   const [open, setOpen] = useState(false);
-  const { activeCount } = useProductFilters();
+  const { activeCount, clearAll } = useProductFilters();
 
   if (disabled) {
     return (
@@ -57,16 +57,34 @@ export function FiltersDrawer({ categories, showCategoryFilter, disabled }: Filt
         )}
       </SheetTrigger>
 
-      <SheetContent side="bottom" className="max-h-[85vh] flex flex-col rounded-t-2xl">
-        <SheetHeader className="pb-4 border-b border-border">
+      <SheetContent side="bottom" className="max-h-[85dvh] flex flex-col gap-0 rounded-t-2xl">
+        <SheetHeader className="shrink-0 pb-4 border-b border-border">
           <SheetTitle className="font-heading text-base">Filter Products</SheetTitle>
         </SheetHeader>
-        <div className="flex-1 overflow-y-auto py-4 px-1">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain py-4 px-4">
           <FilterControls
             categories={categories}
             showCategoryFilter={showCategoryFilter}
             onClose={() => setOpen(false)}
           />
+        </div>
+        <div className="shrink-0 flex items-center gap-3 border-t border-border bg-popover px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          {activeCount > 0 && (
+            <button
+              type="button"
+              onClick={() => { clearAll(); setOpen(false); }}
+              className={cn(buttonVariants({ variant: "outline" }), "flex-1")}
+            >
+              Clear all ({activeCount})
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            className={cn(buttonVariants(), "flex-1 bg-brand-orange text-brand-orange-foreground hover:bg-brand-orange/90 font-semibold")}
+          >
+            Show results
+          </button>
         </div>
       </SheetContent>
     </Sheet>

@@ -29,6 +29,7 @@ const BADGE_OPTIONS: { value: ProductBadgeFilter; label: string }[] = [
 ];
 
 const CATEGORY_VISIBLE_LIMIT = 6;
+const TAG_VISIBLE_LIMIT = 5;
 
 interface FilterControlsProps {
   categories: Category[];
@@ -42,6 +43,7 @@ export function FilterControls({ categories, showCategoryFilter = true, onClose,
   const [localMin, setLocalMin] = useState(current.minPrice);
   const [localMax, setLocalMax] = useState(current.maxPrice);
   const [showAllCategories, setShowAllCategories] = useState(false);
+  const [showAllTags, setShowAllTags] = useState(false);
 
   function applyPrice() {
     setPriceRange(localMin, localMax);
@@ -61,6 +63,12 @@ export function FilterControls({ categories, showCategoryFilter = true, onClose,
   const nested = nestCategories(categories);
   const visibleCategories = showAllCategories ? nested : nested.slice(0, CATEGORY_VISIBLE_LIMIT);
   const hasMoreCategories = nested.length > CATEGORY_VISIBLE_LIMIT;
+
+  // A selected tag is never hidden behind "Show all".
+  const visibleTags = showAllTags
+    ? AVAILABLE_TAGS
+    : AVAILABLE_TAGS.filter((t, i) => i < TAG_VISIBLE_LIMIT || current.tags.includes(t.value));
+  const hasMoreTags = AVAILABLE_TAGS.length > visibleTags.length || showAllTags;
 
   return (
     <div className="flex flex-col gap-5">
@@ -192,7 +200,7 @@ export function FilterControls({ categories, showCategoryFilter = true, onClose,
           Tags
         </p>
         <div className="flex flex-col gap-2">
-          {AVAILABLE_TAGS.map((tag) => (
+          {visibleTags.map((tag) => (
             <label key={tag.value} className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
@@ -203,6 +211,19 @@ export function FilterControls({ categories, showCategoryFilter = true, onClose,
               <span className="text-sm">{tag.label}</span>
             </label>
           ))}
+          {hasMoreTags && (
+            <button
+              type="button"
+              onClick={() => setShowAllTags((v) => !v)}
+              className="flex items-center gap-1 text-xs font-medium text-primary hover:underline mt-1 w-fit"
+            >
+              {showAllTags ? (
+                <>Show less <ChevronUp size={12} /></>
+              ) : (
+                <>Show all {AVAILABLE_TAGS.length} tags <ChevronDown size={12} /></>
+              )}
+            </button>
+          )}
         </div>
       </div>
     </div>

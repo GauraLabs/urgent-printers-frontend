@@ -9,7 +9,8 @@ import { Phone, Mail, MapPin, Clock, Loader2, CheckCircle2 } from "lucide-react"
 import { toast } from "sonner";
 import { FormField } from "@/components/common/FormField";
 import { cn } from "@/lib/utils";
-import { CONTACT_PHONE_DISPLAY } from "@/lib/seo/site";
+import Link from "next/link";
+import { CONTACT_PHONE_DISPLAY, CONTACT_PHONE_HREF, GRIEVANCE_OFFICER, SUPPORT_EMAIL } from "@/lib/seo/site";
 
 const schema = z.object({
   name:    z.string().min(2, "Name required"),
@@ -21,10 +22,10 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>;
 
 const CONTACT_INFO = [
-  { icon: Phone,  label: "Phone",       value: CONTACT_PHONE_DISPLAY,              sub: "Mon – Sat, 9 AM – 6 PM IST" },
+  { icon: Phone,  label: "Phone",       value: CONTACT_PHONE_DISPLAY,              href: CONTACT_PHONE_HREF, sub: "Mon – Sat, 9 AM – 6 PM IST" },
   { icon: Mail,   label: "Email",       value: "hello@urgentprinters.com",      sub: "We reply within 4 business hours" },
   { icon: MapPin, label: "Head Office", value: "Kotwali Rd, Tilak Dwar, Mathura, UP 281001", sub: "Opp. Punjab National Bank" },
-  { icon: Clock,  label: "Order Support",value: "support@urgentprinters.com",  sub: "For order queries and artwork help" },
+  { icon: Clock,  label: "Order Support",value: SUPPORT_EMAIL,  href: `mailto:${SUPPORT_EMAIL}`, sub: "For order queries and artwork help" },
 ];
 
 export default function ContactPage() {
@@ -53,18 +54,29 @@ export default function ContactPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
         {/* Contact info */}
         <div className="space-y-6">
-          {CONTACT_INFO.map(({ icon: Icon, label, value, sub }) => (
+          {CONTACT_INFO.map(({ icon: Icon, label, value, sub, href }) => (
             <div key={label} className="flex gap-4">
               <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
                 <Icon size={18} className="text-primary" />
               </div>
               <div>
                 <p className="font-semibold text-sm">{label}</p>
-                <p className="text-sm text-foreground mt-0.5">{value}</p>
+                <p className="text-sm text-foreground mt-0.5">{href ? <a href={href} className="text-primary underline underline-offset-2">{value}</a> : value}</p>
                 <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>
               </div>
             </div>
           ))}
+
+          <div className="rounded-2xl border border-border bg-card p-5 shadow-sm" id="grievance-officer">
+            <p className="font-heading font-semibold text-sm mb-2">Grievance Officer</p>
+            <p className="text-sm">{GRIEVANCE_OFFICER.name}</p>
+            <p className="text-sm mt-1">
+              <a href={GRIEVANCE_OFFICER.phoneHref} className="text-primary underline underline-offset-2">{GRIEVANCE_OFFICER.phone}</a>
+              {" · "}
+              <a href={`mailto:${GRIEVANCE_OFFICER.email}`} className="text-primary underline underline-offset-2">{GRIEVANCE_OFFICER.email}</a>
+            </p>
+            <p className="text-xs text-muted-foreground mt-2">We acknowledge complaints within 48 hours and resolve them within one month. <Link href="/policies/terms#grievance-officer" className="text-primary underline underline-offset-2">Details</Link></p>
+          </div>
 
           <div className="rounded-2xl border border-border bg-secondary/30 p-5 mt-6 shadow-sm">
             <p className="font-heading font-semibold text-sm mb-2">Common Questions</p>

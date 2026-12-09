@@ -47,11 +47,11 @@ export function SortDropdown({ disabled }: SortDropdownProps) {
       <DropdownMenuTrigger
         className={cn(
           buttonVariants({ variant: "outline", size: "sm" }),
-          "gap-2 text-sm font-medium"
+          "gap-2 text-sm font-medium min-w-0 shrink"
         )}
       >
-        <ArrowUpDown size={14} />
-        {activeLabel}
+        <ArrowUpDown size={14} className="shrink-0" />
+        <span className="truncate">{activeLabel}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
         {SORT_OPTIONS.map((opt) => (
