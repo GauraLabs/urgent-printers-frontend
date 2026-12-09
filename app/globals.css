@@ -19,6 +19,7 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  --color-link: var(--link, var(--primary));
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -307,26 +308,27 @@
 }
 
 /* Pink — "Blush Pink" ------------------------------------------------------ */
+/* Light primary is L 0.54, not 0.58: 0.58 gave 4.45:1 on the page and 4.09:1 on muted, under AA for text. */
 .theme-pink {
-  --primary: oklch(0.58 0.19 8);
+  --primary: oklch(0.54 0.19 8);
   --primary-foreground: oklch(0.98 0 0);
   --secondary: oklch(0.94 0.03 8);
-  --secondary-foreground: oklch(0.58 0.19 8);
+  --secondary-foreground: oklch(0.54 0.19 8);
   --accent: oklch(0.93 0.06 25);
   --accent-foreground: oklch(0.45 0.15 25);
   --brand-orange: oklch(0.68 0.17 40);
   --brand-orange-foreground: oklch(0.13 0 0);
-  --ring: oklch(0.58 0.19 8);
+  --ring: oklch(0.54 0.19 8);
   --border: oklch(0.90 0.02 8);
   --input: oklch(0.90 0.02 8);
   --sidebar: oklch(0.96 0.02 8);
-  --sidebar-primary: oklch(0.58 0.19 8);
+  --sidebar-primary: oklch(0.54 0.19 8);
   --sidebar-primary-foreground: oklch(0.98 0 0);
   --sidebar-accent: oklch(0.92 0.03 8);
-  --sidebar-accent-foreground: oklch(0.58 0.19 8);
+  --sidebar-accent-foreground: oklch(0.54 0.19 8);
   --sidebar-border: oklch(0.90 0.02 8);
-  --sidebar-ring: oklch(0.58 0.19 8);
-  --chart-1: oklch(0.58 0.19 8);
+  --sidebar-ring: oklch(0.54 0.19 8);
+  --chart-1: oklch(0.54 0.19 8);
 }
 
 .theme-pink.dark, .theme-pink .dark {
@@ -424,6 +426,27 @@
   }
 }
 
+/* Prose (policy pages, product descriptions): the typography plugin's own colours are fixed greys that
+   ignore the theme, so links went dark-on-dark in dark mode. Point every prose colour at the theme tokens.
+   Unlayered on purpose: it must beat the plugin's utilities, including prose-invert. */
+.prose {
+  --tw-prose-body: var(--foreground);
+  --tw-prose-headings: var(--foreground);
+  --tw-prose-lead: var(--muted-foreground);
+  --tw-prose-links: var(--link, var(--primary));
+  --tw-prose-bold: var(--foreground);
+  --tw-prose-counters: var(--muted-foreground);
+  --tw-prose-bullets: var(--muted-foreground);
+  --tw-prose-hr: var(--border);
+  --tw-prose-quotes: var(--foreground);
+  --tw-prose-quote-borders: var(--border);
+  --tw-prose-captions: var(--muted-foreground);
+  --tw-prose-code: var(--foreground);
+  --tw-prose-pre-code: var(--foreground);
+  --tw-prose-pre-bg: var(--muted);
+  --tw-prose-th-borders: var(--border);
+  --tw-prose-td-borders: var(--border);
+}
 /* Reserve carousel geometry in CSS, including before React starts. */
 .hero-banner-track {
   --hero-gap: 12px;

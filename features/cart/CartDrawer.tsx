@@ -30,8 +30,8 @@ export function CartDrawer() {
 
   return (
     <Sheet open={isOpen} onOpenChange={(open) => !open && closeCart()}>
-      <SheetContent side="right" className="flex flex-col w-full sm:max-w-md p-0">
-        <SheetHeader className="px-6 py-4 border-b border-border">
+      <SheetContent side="right" className="flex flex-col gap-0 w-full sm:max-w-md p-0 data-[side=right]:h-dvh data-[side=right]:max-h-dvh">
+        <SheetHeader className="shrink-0 px-6 py-4 border-b border-border">
           <SheetTitle className="font-heading flex items-center gap-2">
             <ShoppingBag size={18} className="text-brand-orange" />
             Your Cart
@@ -66,7 +66,8 @@ export function CartDrawer() {
         ) : (
           <>
             {/* Item list */}
-            <ScrollArea className="flex-1 px-6">
+            {/* min-h-0: a flex child never shrinks below its content otherwise, which pushed the footer off-screen */}
+            <ScrollArea className="flex-1 min-h-0 px-6">
               <div className="divide-y divide-border">
                 {items.map((item) => (
                   <CartDrawerItem key={item.cartItemId} item={item} />
@@ -75,7 +76,7 @@ export function CartDrawer() {
             </ScrollArea>
 
             {/* Footer */}
-            <div className="px-6 py-4 border-t border-border space-y-4">
+            <div className="shrink-0 px-6 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-border bg-popover space-y-4">
               {/* Free delivery nudge */}
               {amountToFreeShipping(subtotal) > 0 ? (
                 <p className="text-xs text-center text-muted-foreground">

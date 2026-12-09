@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { FilterControls } from "@/features/products/FilterControls";
 import { FeaturedProducts } from "@/features/home/FeaturedProducts";
 
@@ -18,9 +20,12 @@ vi.mock("@/features/products/useProductFilters", () => ({
 describe("FilterControls", () => {
   const html = renderToStaticMarkup(<FilterControls categories={[]} showCategoryFilter={false} />);
 
-  it("offers only real tags and drops the dead ones", () => {
+  it("offers only real tags and drops the dead ones", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<FilterControls categories={[]} showCategoryFilter={false} />);
+    await user.click(screen.getByRole("button", { name: /Show all 8 tags/ }));
     for (const label of ["Wedding", "Haldi", "Birthday", "Anniversary", "Return Gifts", "Sweet Box", "Thank You", "Shagun"]) {
-      expect(html).toContain(label);
+      expect(container.textContent).toContain(label);
     }
     for (const dead of ["Luxury", "Eco Friendly", "Events", "Corporate"]) {
       expect(html).not.toContain(dead);

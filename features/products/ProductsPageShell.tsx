@@ -168,7 +168,7 @@ function ShellInner({
           <span className="font-semibold text-foreground">{total}</span> product{total !== 1 ? "s" : ""}
           {isSearching && <> for &ldquo;{current.search}&rdquo;</>}
         </p>
-        <div className="flex items-center gap-2 ml-auto">
+        <div className="flex items-center gap-2 ml-auto min-w-0">
           {/* The category chip bar above covers category switching on mobile; the desktop sidebar keeps its own group. */}
           <FiltersDrawer categories={categories} showCategoryFilter={false} disabled={isSearching} />
           <SortDropdown disabled={isSearching} />
@@ -189,7 +189,7 @@ function ShellInner({
       <div className="flex gap-8">
         {/* Desktop sidebar */}
         <aside className="hidden lg:block w-56 shrink-0">
-          <div className="sticky top-20">
+          <div className="sticky top-20 max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain pr-2 -mr-2">
             <FilterControls categories={categories} showCategoryFilter={showCategoryFilter} disabled={isSearching} />
           </div>
         </aside>
