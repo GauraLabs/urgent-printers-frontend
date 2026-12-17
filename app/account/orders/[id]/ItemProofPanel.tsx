@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { ChevronDown, CheckCircle, RefreshCw, Loader2, XCircle } from "lucide-react";
 import { SafeImg } from "@/components/common/SafeImage";
 import { cn } from "@/lib/utils";
+import { buildProofUrl } from "@/lib/proofUrl";
 import { useAuthStore } from "@/features/auth/store";
 import { getOrderItemProof, submitOrderItemProofDecision } from "@/lib/api/orders";
 import type { ItemProofInfo } from "@/types";
@@ -61,7 +62,7 @@ export default function ItemProofPanel({ orderId, itemId, artworkStatus }: Props
   // Proof not found or fetch errored — render nothing
   if (proof === null) return null;
 
-  const proofUrl = `${process.env.NEXT_PUBLIC_R2_PUBLIC_URL ?? ""}/${proof.file_key}`;
+  const proofUrl = buildProofUrl(proof.file_key);
   const isPdf = getFileExt(proof.original_filename) === "pdf";
   const isSubmitting = actionState === "submitting";
 
