@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CheckCircle, RefreshCw, Loader2, XCircle } from "lucide-react";
 import { SafeImg } from "@/components/common/SafeImage";
 import { cn } from "@/lib/utils";
+import { buildProofUrl } from "@/lib/proofUrl";
 import { submitProofDecision } from "@/lib/api/orders";
 import type { ProofInfo } from "@/types";
 
@@ -24,7 +25,7 @@ export default function ProofApprovalClient({ proofInfo, token }: Props) {
   const [rejectionReason, setRejectionReason] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
 
-  const proofUrl = `${process.env.NEXT_PUBLIC_R2_PUBLIC_URL ?? ""}/${proofInfo.file_key}`;
+  const proofUrl = buildProofUrl(proofInfo.file_key);
   const ext = getFileExt(proofInfo.original_filename);
   const isPdf = ext === "pdf";
 
