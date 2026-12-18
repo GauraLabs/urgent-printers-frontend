@@ -29,6 +29,8 @@ import type { SiteStatus } from "@/lib/api/siteStatus";
 import { isCheckoutInProgressError, isCouponRateLimitedError, isInfrastructureFailure } from "@/lib/api/errorClassification";
 import { estimateOrderTotal } from "@/lib/constants/shipping";
 import { STEP_HEADING_ID } from "./stepHeading";
+import { getStockError, type StockError } from "@/lib/api/stockErrors";
+import { useCartStockStates, hasStockIssues } from "@/features/cart/stock";
 import { showPersonalisationError, describePersonalisationError, type PersonalisationNotice } from "@/features/cart/personalisationToast";
 import { trackConnectivity } from "@/features/site-status/trackConnectivity";
 import { OrderSummaryEstimate } from "@/features/checkout/OrderSummaryEstimate";
@@ -58,6 +60,8 @@ function payableOrder(order: Awaited<ReturnType<typeof createOrder>>): PayableOr
   if (!p?.razorpayOrderId || !p.razorpayKeyId) return null;
   return { id: order.id, orderNumber: order.orderNumber, payment: { razorpayOrderId: p.razorpayOrderId, razorpayKeyId: p.razorpayKeyId, amount: p.amount } };
 }
+
+const STOCK_TOAST_ID = "cart-stock";
 
 function isInvalidOrderTotalError(err: unknown): boolean {
   return err instanceof ApiError && err.status === 422 && err.code === "invalid_order_total";
@@ -93,6 +97,7 @@ export function CheckoutPageClient({ siteStatus }: CheckoutPageClientProps) {
 
   const items            = useCartStore((s) => s.items);
   const hasUnavailable   = useCartStore((s) => s.items.some((i) => s.unavailableIds.includes(i.cartItemId)));
+  const hasStockIssue    = hasStockIssues(useCartStockStates());
   const appliedCoupon    = useCartStore((s) => s.appliedCoupon);
   const clearCart        = useCartStore((s) => s.clearCart);
   const setAppliedCoupon = useCartStore((s) => s.setAppliedCoupon);
@@ -309,6 +314,12 @@ export function CheckoutPageClient({ siteStatus }: CheckoutPageClientProps) {
       if (isQuantityLimitError(err)) {
         void sendBackToCart(err, token);
       }
+      const stockError = getStockError(err);
+      if (stockError) {
+        setPreview(null);
+        void sendBackToCartForStock(stockError, token);
+        return null;
+      }
       if (isCouponRateLimitedError(err)) {
         setPreview(null);
         setPreviewRateLimited(true);
@@ -412,11 +423,31 @@ export function CheckoutPageClient({ siteStatus }: CheckoutPageClientProps) {
   // then explain on the cart page rather than failing the checkout.
   async function sendBackToCart(err: unknown, token: string) {
     try {
-      setItems(await getCart(token));
+      const lines = await getCart(token);
+      setItems(lines);
+      useCartStore.getState().applyStockFromLines(lines);
     } catch {
       // The cart page still shows the local lines.
     }
     toast.error(err instanceof Error ? err.message : "Please adjust the quantity in your cart.");
+    router.push(ROUTES.cart);
+  }
+
+  // Stock ran out (or fell below the cart quantity) since the customer last saw the cart: record
+  // what the server reported, refresh the lines, and explain on the cart page.
+  async function sendBackToCartForStock(stock: StockError, token: string) {
+    const store = useCartStore.getState();
+    if (stock.productId) {
+      store.setProductStock(stock.productId, { inStock: !stock.outOfStock, available: stock.available });
+    }
+    try {
+      const lines = await getCart(token);
+      setItems(lines);
+      useCartStore.getState().applyStockFromLines(lines);
+    } catch {
+      // The cart page still shows the local lines and the stock just recorded.
+    }
+    toast.error(stock.message, { id: STOCK_TOAST_ID });
     router.push(ROUTES.cart);
   }
 
@@ -530,6 +561,13 @@ export function CheckoutPageClient({ siteStatus }: CheckoutPageClientProps) {
     router.replace(ROUTES.cart);
   }, [hasUnavailable, router]);
 
+  // A line the cart already knows is out of stock (or over what is left) would be rejected at order creation.
+  useEffect(() => {
+    if (!hasStockIssue) return;
+    toast.error("Some items in your cart are out of stock or low on stock. Please update your cart to continue.", { id: STOCK_TOAST_ID });
+    router.replace(ROUTES.cart);
+  }, [hasStockIssue, router]);
+
   // One Idempotency-Key per distinct request body. It is kept while the outcome is unknown
   // (lost connection, 5xx, 408/425/429, request still in progress) and through the whole payment
   // flow; it is dropped at a terminal state (payment handler/dismiss/failure, a definitive
@@ -606,7 +644,7 @@ export function CheckoutPageClient({ siteStatus }: CheckoutPageClientProps) {
   }, []);
 
   async function handlePlaceOrder(recheckOrder?: { orderId: string; orderNumber: string }) {
-    if (!address || hasUnavailable || inFlightRef.current || payment.isBusy() || Date.now() < cooldownUntilRef.current) return;
+    if (!address || hasUnavailable || hasStockIssue || inFlightRef.current || payment.isBusy() || Date.now() < cooldownUntilRef.current) return;
     const token = useAuthStore.getState().token;
     if (!token) {
       toast.error("Session expired. Please sign in again.");
@@ -745,6 +783,7 @@ export function CheckoutPageClient({ siteStatus }: CheckoutPageClientProps) {
       return;
 
     } catch (err) {
+      const stockError = getStockError(err);
       if (isCouponRateLimitedError(err)) {
         // Nothing was created and the coupon stays: the customer waits and retries, or removes it and continues.
         setPreviewRateLimited(true);
@@ -768,6 +807,8 @@ export function CheckoutPageClient({ siteStatus }: CheckoutPageClientProps) {
         toast.error("Prices have changed. Please review the updated total and confirm again.");
       } else if (isQuantityLimitError(err)) {
         void sendBackToCart(err, token);
+      } else if (stockError) {
+        void sendBackToCartForStock(stockError, token);
       } else if (isCodUnavailableError(err)) {
         const msg = err instanceof Error ? err.message : "Cash on Delivery is currently unavailable";
         setPaymentMethod("online");

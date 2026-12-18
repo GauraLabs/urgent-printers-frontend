@@ -6,7 +6,7 @@ const api = vi.hoisted(() => ({ getCart: vi.fn(), syncCart: vi.fn(), validateCou
 vi.mock("@/lib/api", () => ({ getCart: api.getCart, syncCart: api.syncCart }));
 vi.mock("@/lib/api/coupons", async (orig) => ({ ...(await orig<typeof import("@/lib/api/coupons")>()), validateCoupon: api.validateCoupon }));
 vi.mock("@/features/site-status/trackConnectivity", () => ({ trackConnectivity: <T,>(p: Promise<T>) => p }));
-vi.mock("@/features/cart/rateResolver", () => ({ loadLineRates: vi.fn() }));
+vi.mock("@/features/cart/rateResolver", () => ({ loadLineRates: vi.fn(), fetchProductOnce: vi.fn().mockResolvedValue({ status: "gone" }) }));
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 

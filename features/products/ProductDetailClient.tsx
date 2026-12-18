@@ -7,6 +7,8 @@ import { StickyAddToCart } from "./StickyAddToCart";
 import { ArtworkUpload } from "./artwork/ArtworkUpload";
 import { SavedArtworks } from "./artwork/SavedArtworks";
 import { TemplateForm } from "./template/TemplateForm";
+import { useCartStore } from "@/features/cart/store";
+import { reconcileProductStock } from "@/features/cart/stock";
 import { useRecentlyViewedStore } from "./recentlyViewed/store";
 import { formatPrice, round2 } from "@/lib/utils";
 import { summarisePdpPrice, usePdpState } from "./PdpStateContext";
@@ -47,6 +49,13 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [product.id]);
+
+  // A restock (or sell-out) seen on the page corrects whatever the cart last believed about this product.
+  useEffect(() => {
+    const store = useCartStore.getState();
+    const next = reconcileProductStock(store.stockByProduct[product.id], product.inStock !== false);
+    if (next && store.items.some((i) => i.product.id === product.id)) store.setProductStock(product.id, next);
+  }, [product.id, product.inStock]);
 
   const handleArtworkChange = useCallback((fileKey: string, fileName: string) => {
     setArtworkFileKey(fileKey);
@@ -110,6 +119,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
         isInCart={configuratorState.isInCart}
         quantityLabel={configuratorState.quantityLabel}
         disabled={configuratorState.quantityEmpty}
+        outOfStock={product.inStock === false}
         summary={summarisePdpPrice(configuratorState)}
         observeRef={addItemRef}
         onAddToCart={handleStickyAdd}

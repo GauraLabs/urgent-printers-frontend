@@ -9,7 +9,7 @@ const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn(), success:
 vi.mock("@/lib/api", () => api);
 vi.mock("sonner", () => ({ toast }));
 vi.mock("@/features/site-status/trackConnectivity", () => ({ trackConnectivity: <T,>(p: Promise<T>) => p }));
-vi.mock("@/features/cart/rateResolver", () => ({ loadLineRates: vi.fn() }));
+vi.mock("@/features/cart/rateResolver", () => ({ loadLineRates: vi.fn(), fetchProductOnce: vi.fn().mockResolvedValue({ status: "gone" }) }));
 vi.mock("@/features/cart/couponRevalidation", () => ({
   cartSignature: () => "sig",
   couponCheckWaitMs: () => 0,
