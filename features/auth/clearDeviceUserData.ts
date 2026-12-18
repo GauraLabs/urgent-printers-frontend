@@ -15,6 +15,7 @@ export function clearDeviceUserData(): void {
     appliedCoupon: null,
     pendingRemovals: [],
     unavailableIds: [],
+    stockByProduct: {},
     rateErrorIds: [],
     isOpen: false,
   });

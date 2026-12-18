@@ -9,6 +9,7 @@ import { cartSyncKey } from "@/lib/api/cart";
 import { trackConnectivity } from "@/features/site-status/trackConnectivity";
 import { correctionMessage } from "./corrections";
 import { loadLineRates } from "./rateResolver";
+import { probeMissingStock, refreshCartStock } from "./stockRefresh";
 import { cartSignature, couponCheckWaitMs, revalidateAppliedCoupon } from "./couponRevalidation";
 import type { CartItem } from "@/types";
 
@@ -35,6 +36,7 @@ function announceCorrections(serverLines: CartItem[]): void {
   const store = useCartStore.getState();
   toastCorrected(store.applyQuantityCorrections(serverLines.filter((l) => l.quantityCorrected)));
   store.applyServerLines(serverLines);
+  store.applyStockFromLines(serverLines);
 }
 
 const COUPON_DEBOUNCE_MS = 600;
@@ -74,6 +76,7 @@ export function CartSyncProvider({ children }: { children: React.ReactNode }) {
       try {
         const serverItems = await trackConnectivity(getCart(token));
         if (useAuthStore.getState().token !== token) return; // logged out (or switched) while loading
+        useCartStore.getState().applyStockFromLines(serverItems);
         const localItems  = useCartStore.getState().items;
 
         if (serverItems.length === 0) {
@@ -127,6 +130,20 @@ export function CartSyncProvider({ children }: { children: React.ReactNode }) {
       void loadLineRates(line.cartItemId);
     }
   }, [items, _isHydrated]);
+
+  // ── Stock for lines the server has not described (guests, or before the first sync) ──
+  useEffect(() => {
+    if (_isHydrated) probeMissingStock();
+  }, [items, _isHydrated]);
+
+  // Coming back to the tab: a restock (or sell-out) since the last look must not leave the cart stale.
+  useEffect(() => {
+    function onVisible() {
+      if (document.visibilityState === "visible") void refreshCartStock(tokenRef.current);
+    }
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
 
   // ── Debounced sync after every cart mutation ──────────────────────────────
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);

@@ -193,6 +193,8 @@ export interface Product {
   // PDP query string of the configuration listingPrice was computed for (qty + cheapest options).
   listingQuery?: string;
   listingOffer?: ListingOffer | null;
+  // Absent means in stock (old backend, mock data, cart-line products).
+  inStock?: boolean;
   // Admin-entered SEO overrides (PDP detail only; each may be null/absent).
   seo?: { title: string | null; description: string | null; canonicalUrl: string | null };
   // ISO timestamp when the backend exposes it; used for sitemap lastmod only.
@@ -234,6 +236,12 @@ export interface CartItemConfig {
   templateData?: Record<string, string>;
 }
 
+/** What the server (or a product lookup) says about a product's stock; `available` is null when unknown or untracked. */
+export interface ProductStock {
+  inStock: boolean;
+  available: number | null;
+}
+
 export interface CartItem {
   cartItemId: string;
   product: Pick<Product, "id" | "slug" | "name" | "images" | "thumbnailUrl" | "categoryName" | "categorySlug">;
@@ -250,6 +258,9 @@ export interface CartItem {
   originalQuantity?: number;
   // Set after a quantity edit that could not be repriced locally; cleared by the next server sync.
   pricePending?: boolean;
+  // Server stock flags for this line's product. Transient: read once into the cart store's
+  // stockByProduct and never kept on a stored line.
+  stock?: ProductStock;
 }
 
 // ─── User / Auth ──────────────────────────────────────────────────────────────

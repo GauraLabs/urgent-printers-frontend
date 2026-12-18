@@ -7,6 +7,8 @@ import { useCartStore } from "./store";
 import { PriceDisplay } from "@/components/common/PriceDisplay";
 import { cartItemDiscount, cartLinePrice } from "./savings";
 import { LineRateStatus } from "./LineRateStatus";
+import { LineStockNotice } from "./LineStockNotice";
+import type { LineStockState } from "./stock";
 import { QuantityInput } from "@/components/common/QuantityInput";
 import { formatPrice, slugify } from "@/lib/utils";
 import { effectiveBounds } from "@/lib/quantity";
@@ -15,9 +17,10 @@ import type { CartItem } from "@/types";
 
 interface CartDrawerItemProps {
   item: CartItem;
+  stock?: LineStockState;
 }
 
-export function CartDrawerItem({ item }: CartDrawerItemProps) {
+export function CartDrawerItem({ item, stock }: CartDrawerItemProps) {
   const removeItem = useCartStore((s) => s.removeItem);
   const updateQuantity = useCartStore((s) => s.updateQuantity);
   const closeCart = useCartStore((s) => s.closeCart);
@@ -79,6 +82,7 @@ export function CartDrawerItem({ item }: CartDrawerItemProps) {
         </p>
 
         <LineRateStatus cartItemId={item.cartItemId} compact />
+        <LineStockNotice state={stock} unitLabel={item.config.unitLabel} compact />
         {discount && (
           <PriceDisplay variant="line" {...linePrice} className="mt-1" />
         )}

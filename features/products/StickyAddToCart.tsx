@@ -18,13 +18,14 @@ interface StickyAddToCartProps {
   quantityLabel?: string;
   /** Same gate as the PDP button: the quantity field is empty. */
   disabled?: boolean;
+  outOfStock?: boolean;
   /** Mobile bar content, derived from the same configurator state as the price line. */
   summary?: PdpPriceSummary;
   observeRef: React.RefObject<HTMLButtonElement | null>;
   onAddToCart: () => void;
 }
 
-export function StickyAddToCart({ productName, price, mrpTotal, savings, isInCart = false, quantityLabel, disabled = false, summary: summaryProp, observeRef, onAddToCart }: StickyAddToCartProps) {
+export function StickyAddToCart({ productName, price, mrpTotal, savings, isInCart = false, quantityLabel, disabled = false, outOfStock = false, summary: summaryProp, observeRef, onAddToCart }: StickyAddToCartProps) {
   const summary: PdpPriceSummary = summaryProp ?? {
     total: price,
     quantity: quantityLabel,
@@ -83,7 +84,7 @@ export function StickyAddToCart({ productName, price, mrpTotal, savings, isInCar
             </div>
             <button
               onClick={onAddToCart}
-              disabled={disabled}
+              disabled={disabled || outOfStock}
               className={cn(
                 "disabled:opacity-60 disabled:cursor-not-allowed",
                 "shrink-0 flex items-center gap-2 h-10 px-5 max-md:px-4 max-md:gap-1.5 rounded-xl font-semibold text-sm",
@@ -94,7 +95,7 @@ export function StickyAddToCart({ productName, price, mrpTotal, savings, isInCar
               )}
             >
               {isInCart ? <CheckCircle2 size={16} /> : <ShoppingBag size={16} />}
-              {disabled ? "Enter a quantity" : isInCart ? "Update Cart" : "Add to Cart"}
+              {outOfStock ? "Out of stock" : disabled ? "Enter a quantity" : isInCart ? "Update Cart" : "Add to Cart"}
             </button>
           </div>
         </motion.div>

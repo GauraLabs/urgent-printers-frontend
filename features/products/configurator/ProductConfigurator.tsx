@@ -244,6 +244,7 @@ export const ProductConfigurator = forwardRef<HTMLButtonElement, ProductConfigur
     const totalPrice = pricing?.total ?? 0;
     const lineSavings = pricing?.savings ?? 0;
     const unavailable = pricing?.unavailable ?? false;
+    const outOfStock = product.inStock === false;
     const hasOptionPricing = [printSpec.sizes, printSpec.papers, printSpec.finishes, printSpec.sides].some(
       (opts) => opts.some((o) => o.priceMultiplier !== 1)
     );
@@ -276,6 +277,7 @@ export const ProductConfigurator = forwardRef<HTMLButtonElement, ProductConfigur
     const sidesDelta  = (m: number) => parseFloat((baseWithoutSides  * (m - minSidesM)).toFixed(2));
 
     function handleAddToCart() {
+      if (outOfStock) return;
       // An empty options array for a category (size/paper/finish) means that
       // category doesn't apply to this product — not an error. Only guard
       // against the case where options exist but getDefault() still failed
@@ -629,10 +631,15 @@ export const ProductConfigurator = forwardRef<HTMLButtonElement, ProductConfigur
 
         {/* Add to Cart / Update Cart button */}
         <div className="flex flex-col gap-2 max-md:order-10">
+          {outOfStock && (
+            <p className="rounded-xl border border-border bg-muted px-3 py-2 text-sm font-semibold text-foreground">
+              Out of stock
+            </p>
+          )}
           <button
             ref={ref}
             onClick={handleAddToCart}
-            disabled={quantityEmpty || unavailable}
+            disabled={outOfStock || quantityEmpty || unavailable}
             className={cn(
               "disabled:opacity-60 disabled:cursor-not-allowed",
               "w-full h-12 rounded-xl font-semibold text-sm flex items-center justify-center gap-2",
@@ -648,7 +655,7 @@ export const ProductConfigurator = forwardRef<HTMLButtonElement, ProductConfigur
               className="flex items-center justify-center gap-2"
             >
               {isInCart ? <CheckCircle2 size={18} /> : <ShoppingBag size={18} />}
-              {quantityEmpty ? "Enter a quantity" : unavailable ? "Unavailable" : `${isInCart ? "Update Cart" : "Add to Cart"} · ${formatPrice(totalPrice)}`}
+              {outOfStock ? "Out of stock" : quantityEmpty ? "Enter a quantity" : unavailable ? "Unavailable" : `${isInCart ? "Update Cart" : "Add to Cart"} · ${formatPrice(totalPrice)}`}
             </motion.span>
           </button>
 

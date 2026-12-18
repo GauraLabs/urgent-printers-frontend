@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { Trash2, ShoppingBag, ArrowRight } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
@@ -19,6 +20,9 @@ import { cartLinePrice, cartMrpSavings, cartTotalSavings } from "@/features/cart
 import { formatPrice, slugify, cn, embeddedGst } from "@/lib/utils";
 import type { CartItem } from "@/types";
 import { LineRateStatus } from "@/features/cart/LineRateStatus";
+import { LineStockNotice } from "@/features/cart/LineStockNotice";
+import { refreshCartStock } from "@/features/cart/stockRefresh";
+import { hasStockIssues, STOCK_BLOCK_REASON, useCartStockStates } from "@/features/cart/stock";
 import { QuantityInput } from "@/components/common/QuantityInput";
 import { effectiveBounds } from "@/lib/quantity";
 
@@ -90,9 +94,16 @@ export default function CartPage() {
   const rateErrorIds      = useCartStore((s) => s.rateErrorIds);
   const hasPending        = useCartStore((s) => s.items.some((i) => i.pricePending && !unavailableIds.includes(i.cartItemId) && !rateErrorIds.includes(i.cartItemId)));
   const hasUnavailable    = useCartStore((s) => s.items.some((i) => s.unavailableIds.includes(i.cartItemId)));
+  const stockStates       = useCartStockStates();
+  const hasStockIssue     = hasStockIssues(stockStates);
   const appliedCoupon     = useCartStore((s) => s.appliedCoupon);
   const isAuthenticated   = useAuthStore((s) => s.isAuthenticated);
   const token             = useAuthStore((s) => s.token ?? undefined);
+
+  // Opening the cart re-reads stock, so a restock since the flags were stored clears them.
+  useEffect(() => {
+    if (mounted) void refreshCartStock(token, { force: true });
+  }, [mounted, token]);
 
   const isMobile          = useMediaQuery(BELOW_LG_QUERY);
 
@@ -102,9 +113,10 @@ export default function CartPage() {
   const gst               = embeddedGst(total);
   // Display-only: checkout replaces this with the server's totalSavings.
   const mrpSavings        = cartMrpSavings(items);
-  const blocked           = hasPending || hasUnavailable;
+  const blocked           = hasPending || hasUnavailable || hasStockIssue;
   const blockReason       = hasUnavailable
     ? "An item in your cart is no longer available. Remove it to continue."
+    : hasStockIssue ? STOCK_BLOCK_REASON
     : hasPending ? "Updating prices…" : null;
   const signInHref        = `${ROUTES.login}?redirect=${encodeURIComponent(ROUTES.checkout)}`;
 
@@ -213,6 +225,7 @@ export default function CartPage() {
                   {/* Qty + price: full card width under the image below sm, in the details column from sm */}
                   <div className="mt-3 space-y-2 min-w-0 max-sm:col-span-2 sm:col-start-2">
                       <LineRateStatus cartItemId={item.cartItemId} />
+                      <LineStockNotice state={stockStates[item.cartItemId]} unitLabel={item.config.unitLabel} />
                       <CartLineQuantity item={item} onChange={(q) => updateQuantity(item.cartItemId, q)} />
                       <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
                         <PriceDisplay
