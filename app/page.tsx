@@ -35,7 +35,7 @@ import { ROUTES } from "@/lib/constants/routes";
 import { JsonLd } from "@/components/common/JsonLd";
 import { buildOrganizationJsonLd } from "@/lib/structured-data";
 
-export const revalidate = 60;
+export const revalidate = 300;
 
 const SHELF_SIZE = 8;
 const MAX_SHELVES = 10;

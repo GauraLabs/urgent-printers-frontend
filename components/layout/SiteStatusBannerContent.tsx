@@ -8,7 +8,7 @@ import { AlertTriangle, WifiOff, type LucideIcon } from "lucide-react";
 // copy, distinct icon, distinct tone.
 //
 // This file has zero data-fetching imports on purpose — SiteStatusBanner.tsx
-// (server, halted) and DegradedStatusBanner.tsx (client, degraded) both
+// (client, halted) and DegradedStatusBanner.tsx (client, degraded) both
 // import only this presentational piece, never each other's data source.
 export type SiteStatusBannerVariant = "halted" | "degraded";
 

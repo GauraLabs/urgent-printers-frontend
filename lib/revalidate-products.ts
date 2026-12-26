@@ -7,7 +7,7 @@ export const SEO_CATALOG_PATHS: readonly string[] = ["/sitemap.xml", "/llms.txt"
 
 export type RevalidatePlan =
   | { ok: true; all: true; paths: [] }
-  | { ok: true; all: false; paths: string[] }
+  | { ok: true; all: false; paths: string[]; stockOnly?: boolean; navigationOnly?: boolean }
   | { ok: false; error: string };
 
 function isSlug(value: unknown): value is string {
@@ -22,9 +22,16 @@ export function planProductRevalidation(body: unknown): RevalidatePlan {
   if (body === null || typeof body !== "object" || Array.isArray(body)) {
     return { ok: false, error: "Body must be a JSON object" };
   }
-  const { products = [], category_slugs: categorySlugs = [], all = false } = body as Record<string, unknown>;
+  const {
+    products = [], category_slugs: categorySlugs = [], all = false,
+    stock_only: stockOnly = false, navigation_only: navigationOnly = false,
+  } = body as Record<string, unknown>;
 
   if (typeof all !== "boolean") return { ok: false, error: "`all` must be a boolean" };
+  if (typeof stockOnly !== "boolean" || typeof navigationOnly !== "boolean" || (stockOnly && navigationOnly)) {
+    return { ok: false, error: "Invalid refresh scope" };
+  }
+  if (all && (stockOnly || navigationOnly)) return { ok: false, error: "Conflicting refresh scopes" };
   if (all) return { ok: true, all: true, paths: [] };
 
   if (!Array.isArray(products) || !Array.isArray(categorySlugs)) {
@@ -47,5 +54,10 @@ export function planProductRevalidation(body: unknown): RevalidatePlan {
     if (!isSlug(slug)) return { ok: false, error: "Invalid category slug" };
     paths.add(`/products/${slug}`);
   }
+  if (navigationOnly) {
+    if (products.length || categorySlugs.length) return { ok: false, error: "Unexpected catalog entries" };
+    return { ok: true, all: false, paths: [], navigationOnly: true };
+  }
+  if (stockOnly) return { ok: true, all: false, paths: [...paths], stockOnly: true };
   return { ok: true, all: false, paths: [...paths] };
 }

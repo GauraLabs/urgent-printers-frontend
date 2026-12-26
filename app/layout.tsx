@@ -6,6 +6,7 @@ import { TokenRefreshProvider } from "@/features/auth/TokenRefreshProvider";
 import { CartSyncProvider } from "@/features/cart/CartSyncProvider";
 import { WishlistSyncProvider } from "@/features/wishlist/WishlistSyncProvider";
 import { AnnouncementBar } from "@/components/layout/AnnouncementBar";
+import { StorefrontUpdates } from "@/features/site-status/StorefrontUpdates";
 import { SiteStatusBanner } from "@/components/layout/SiteStatusBanner";
 import { DegradedStatusBanner } from "@/components/layout/DegradedStatusBanner";
 import { Header } from "@/components/layout/Header";
@@ -66,29 +67,31 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           <TokenRefreshProvider>
           <CartSyncProvider>
           <WishlistSyncProvider>
-            <SiteStatusBanner />
-            <DegradedStatusBanner />
-            <AnnouncementBar />
-            <Header />
-            <MainContent>{children}</MainContent>
-            <Footer />
-            <BottomInsetSpacer />
-            <MobileBottomNav />
-            <CookieConsentBanner />
-            <LazyCartDrawer />
-            <Toaster
-              richColors
-              position="bottom-left"
-              offset={{ bottom: "calc(var(--sticky-cta-h, 0px) + 24px)", left: 24 }}
-              mobileOffset={{ bottom: "calc(var(--sticky-cta-h, 0px) + 16px)", left: 16, right: 16 }}
-              toastOptions={{
-                classNames: {
-                  toast: "!rounded-2xl !border-border !shadow-lg !font-sans",
-                  title: "!font-semibold !text-sm",
-                  description: "!text-xs",
-                },
-              }}
-            />
+            <StorefrontUpdates>
+              <SiteStatusBanner />
+              <DegradedStatusBanner />
+              <AnnouncementBar />
+              <Header />
+              <MainContent>{children}</MainContent>
+              <Footer />
+              <BottomInsetSpacer />
+              <MobileBottomNav />
+              <CookieConsentBanner />
+              <LazyCartDrawer />
+              <Toaster
+                richColors
+                position="bottom-left"
+                offset={{ bottom: "calc(var(--sticky-cta-h, 0px) + 24px)", left: 24 }}
+                mobileOffset={{ bottom: "calc(var(--sticky-cta-h, 0px) + 16px)", left: 16, right: 16 }}
+                toastOptions={{
+                  classNames: {
+                    toast: "!rounded-2xl !border-border !shadow-lg !font-sans",
+                    title: "!font-semibold !text-sm",
+                    description: "!text-xs",
+                  },
+                }}
+              />
+            </StorefrontUpdates>
           </WishlistSyncProvider>
           </CartSyncProvider>
           </TokenRefreshProvider>

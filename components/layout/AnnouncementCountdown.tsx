@@ -45,5 +45,5 @@ export function AnnouncementCountdown({ targetIso }: AnnouncementCountdownProps)
   const formatted = formatRemaining(remainingMs);
   if (!formatted) return null;
 
-  return <span className="whitespace-nowrap font-semibold tabular-nums">{formatted}</span>;
+  return <span aria-live="off" className="whitespace-nowrap font-semibold tabular-nums">{formatted}</span>;
 }

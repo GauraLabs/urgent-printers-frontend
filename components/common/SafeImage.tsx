@@ -82,9 +82,16 @@ export function SafeImage({ alt, className, fill, width, height, onError, "aria-
     );
   }
 
+  // The media service already crops these icons to 300px WebP.
+  const cdnThumbnail = typeof props.src === "string"
+    && props.src.startsWith("https://cdn.urgentprinters.com/")
+    && props.src.endsWith("_thumb.webp")
+    && /^(36|40|48|56|64)px$/.test(props.sizes ?? "");
+
   return (
     <Image
       {...props}
+      unoptimized={props.unoptimized ?? cdnThumbnail}
       alt={alt}
       fill={fill}
       width={width}

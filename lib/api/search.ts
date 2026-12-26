@@ -10,7 +10,7 @@ export async function getPopularSearches(): Promise<string[]> {
   }
   try {
     return await apiFetch<string[]>("/search/popular", {
-      next: { revalidate: 300, tags: ["popular-searches"] },
+      next: { revalidate: 3600, tags: ["popular-searches"] },
     });
   } catch (err) {
     logApiError("getPopularSearches", err);

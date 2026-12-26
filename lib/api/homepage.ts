@@ -93,16 +93,3 @@ export async function getTestimonials(): Promise<Testimonial[]> {
     return [];
   }
 }
-
-export async function getAnnouncement(): Promise<BackendAnnouncement | null> {
-  // REAL API: GET /api/v1/content/announcement — returns `data: null` when no active announcement
-  if (!process.env.NEXT_PUBLIC_API_URL) {
-    return null;
-  }
-  try {
-    return await apiFetch<BackendAnnouncement | null>("/content/announcement");
-  } catch (err) {
-    logApiError("getAnnouncement", err);
-    return null;
-  }
-}

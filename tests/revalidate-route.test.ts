@@ -45,7 +45,20 @@ describe("POST /api/revalidate/products", () => {
       "/", "/llms.txt", "/products/business-cards", "/products/business-cards/standard-cards", "/products/flyers", "/sitemap.xml",
     ]);
     assert.ok(revalidated.every((r) => r.type === undefined));
-    assert.deepEqual(revalidatedTags.sort(), ["categories", "products"]);
+    assert.deepEqual(revalidatedTags.sort(), ["categories", "nav-links", "products"]);
+  });
+
+  it("keeps shared navigation cached for stock-only changes", async () => {
+    const result = await POST(req({ products: [{ category_slug: "cards", slug: "red" }], stock_only: true }));
+    assert.equal(result.status, 200);
+    assert.deepEqual(revalidatedTags, ["products"]);
+    assert.deepEqual(revalidated.map((r) => r.path).sort(), ["/", "/llms.txt", "/products/cards", "/products/cards/red", "/sitemap.xml"]);
+  });
+
+  it("refreshes the menu after a nav edit", async () => {
+    assert.equal((await POST(req({ navigation_only: true }))).status, 200);
+    assert.deepEqual(revalidatedTags, ["nav-links"]);
+    assert.deepEqual(revalidated, []);
   });
 
   it("all=true revalidates the root layout and, explicitly, sitemap.xml and llms.txt", async () => {
@@ -56,7 +69,7 @@ describe("POST /api/revalidate/products", () => {
       { path: "/llms.txt", type: undefined },
       { path: "/", type: "layout" },
     ]);
-    assert.deepEqual(revalidatedTags.sort(), ["categories", "products"]);
+    assert.deepEqual(revalidatedTags.sort(), ["categories", "nav-links", "products"]);
   });
 
   it("400 on bad JSON, bad slugs, non-boolean all, oversize arrays", async () => {
@@ -89,6 +102,10 @@ describe("planProductRevalidation", () => {
     assert.deepEqual(planProductRevalidation({}), { ok: true, all: false, paths: ["/"] });
   });
   it("rejects non-objects", () => {
+    assert.equal(planProductRevalidation({ stock_only: "true" }).ok, false);
+    assert.equal(planProductRevalidation({ navigation_only: true, all: true }).ok, false);
+    assert.equal(planProductRevalidation({ navigation_only: true, stock_only: true }).ok, false);
+    assert.equal(planProductRevalidation({ navigation_only: true, category_slugs: ["cards"] }).ok, false);
     assert.equal(planProductRevalidation([]).ok, false);
     assert.equal(planProductRevalidation("x").ok, false);
   });
