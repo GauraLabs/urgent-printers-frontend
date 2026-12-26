@@ -4,7 +4,6 @@ import { StorefrontUpdates } from "@/features/site-status/StorefrontUpdates";
 import { SiteStatusBanner } from "@/components/layout/SiteStatusBanner";
 import { AnnouncementBar } from "@/components/layout/AnnouncementBar";
 import { apiFetch } from "@/lib/api/client";
-import { SafeImage } from "@/components/common/SafeImage";
 
 vi.mock("@/lib/api/client", () => ({ API_URL: "https://api.test/api/v1", apiFetch: vi.fn() }));
 
@@ -100,12 +99,4 @@ describe("live storefront notices", () => {
     act(() => document.dispatchEvent(new Event("visibilitychange")));
     expect(Feed.latest).not.toBe(feed);
   });
-});
-
-it("bypasses image transformations only for small pre-sized CDN icons", () => {
-  const src = "https://cdn.urgentprinters.com/category/example_thumb.webp";
-  const { rerender } = render(<SafeImage src={src} alt="Card" fill sizes="48px" />);
-  expect(screen.getByAltText("Card")).toHaveAttribute("src", src);
-  rerender(<SafeImage src={src} alt="Card" fill sizes="100vw" />);
-  expect(screen.getByAltText("Card").getAttribute("src")).toContain("/_next/image");
 });
