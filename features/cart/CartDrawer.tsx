@@ -14,6 +14,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useCartStore } from "./store";
 import { CartDrawerItem } from "./CartDrawerItem";
 import { cartTotalSavings } from "./savings";
+import { hasStockIssues, STOCK_BLOCK_REASON, useCartStockStates } from "./stock";
 import { formatPrice, cn } from "@/lib/utils";
 import { ROUTES } from "@/lib/constants/routes";
 import { amountToFreeShipping, capDiscountToMinPayable } from "@/lib/constants/shipping";
@@ -24,6 +25,8 @@ export function CartDrawer() {
   const items = useCartStore((s) => s.items);
   const subtotal = useCartStore((s) => s.subtotal());
   const hasPending = useCartStore((s) => s.items.some((i) => i.pricePending && !s.unavailableIds.includes(i.cartItemId) && !s.rateErrorIds.includes(i.cartItemId)));
+  const stockStates = useCartStockStates();
+  const stockBlocked = hasStockIssues(stockStates);
   const itemCount = useCartStore((s) => s.itemCount());
   const couponDiscount = capDiscountToMinPayable(subtotal, useCartStore((s) => s.appliedCoupon?.discountAmount ?? 0));
   const savings = cartTotalSavings(items, couponDiscount);
@@ -70,7 +73,7 @@ export function CartDrawer() {
             <ScrollArea className="flex-1 min-h-0 px-6">
               <div className="divide-y divide-border">
                 {items.map((item) => (
-                  <CartDrawerItem key={item.cartItemId} item={item} />
+                  <CartDrawerItem key={item.cartItemId} item={item} stock={stockStates[item.cartItemId]} />
                 ))}
               </div>
             </ScrollArea>
@@ -102,6 +105,12 @@ export function CartDrawer() {
               {savings > 0 && (
                 <p className="text-xs font-semibold text-foreground -mt-2">
                   You save {formatPrice(savings)}
+                </p>
+              )}
+
+              {stockBlocked && (
+                <p role="status" className="text-xs font-medium text-destructive -mt-2">
+                  {STOCK_BLOCK_REASON}
                 </p>
               )}
 

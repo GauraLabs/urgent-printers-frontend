@@ -4,7 +4,7 @@ const CARD_KEYS = [
   "id", "slug", "name", "categorySlug", "categoryName", "shortDescription", "mediumUrl",
   "averageRating", "reviewCount", "badge", "onSale",
   "pricingTiers", "priceFrom", "mrpFrom", "discountPercent", "printSpec", "unitLabel",
-  "listingQuantity", "listingQuery", "listingPrice", "listingMrp", "listingDiscountPercent",
+  "inStock", "listingQuantity", "listingQuery", "listingPrice", "listingMrp", "listingDiscountPercent",
 ] as const satisfies readonly (keyof Product)[];
 
 /** The fields a product card (image, name, rating, badge, price, wishlist, link) actually reads. */

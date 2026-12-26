@@ -165,6 +165,15 @@ export function ProductCard({ product, className, sizes = DEFAULT_SIZES }: Produ
           </Badge>
         )}
 
+        {product.inStock === false && (
+          <Badge
+            variant="secondary"
+            className="absolute bottom-2.5 left-2.5 z-10 border-0 text-xs px-2 bg-foreground text-background"
+          >
+            Out of stock
+          </Badge>
+        )}
+
         <WishlistButton
           productId={product.id}
           productSlug={product.slug}
@@ -199,16 +208,25 @@ export function ProductCard({ product, className, sizes = DEFAULT_SIZES }: Produ
 
           {/* Whole card is already one link; the explicit actions only earn their space on desktop. */}
           <div className="hidden md:flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
-            <Link
-              href={href}
-              className={cn(
-                "relative z-10 inline-flex shrink-0 items-center rounded-full px-5 py-2.5 text-xs font-semibold",
-                "bg-primary text-primary-foreground transition-all duration-300",
-                "hover:bg-primary/90 hover:shadow-md hover:shadow-primary/25"
-              )}
-            >
-              Configure
-            </Link>
+            {product.inStock === false ? (
+              <span
+                aria-disabled="true"
+                className="relative z-10 inline-flex shrink-0 items-center rounded-full px-5 py-2.5 text-xs font-semibold bg-muted text-muted-foreground cursor-not-allowed"
+              >
+                Out of stock
+              </span>
+            ) : (
+              <Link
+                href={href}
+                className={cn(
+                  "relative z-10 inline-flex shrink-0 items-center rounded-full px-5 py-2.5 text-xs font-semibold",
+                  "bg-primary text-primary-foreground transition-all duration-300",
+                  "hover:bg-primary/90 hover:shadow-md hover:shadow-primary/25"
+                )}
+              >
+                Configure
+              </Link>
+            )}
             <Link
               href={href}
               className={cn(

@@ -2,7 +2,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { CartItem, CartItemConfig, Product, AppliedCoupon } from "@/types";
+import type { CartItem, CartItemConfig, Product, AppliedCoupon, ProductStock } from "@/types";
 import { makeCartItemId } from "./cartItemId";
 import { clampQuantity, priceForQuantity } from "@/lib/quantity";
 import type { ResolvedRates } from "./rateResolver";
@@ -27,6 +27,10 @@ interface CartStore {
   applyServerLines: (lines: CartItem[]) => void;
   // Not persisted: lines whose product or options could not be resolved this session.
   unavailableIds: string[];
+  // Not persisted: last known stock per product id (server flags, else a product lookup).
+  stockByProduct: Record<string, ProductStock>;
+  setProductStock: (productId: string, stock: ProductStock) => void;
+  applyStockFromLines: (lines: CartItem[]) => void;
   applyResolvedRates: (cartItemId: string, rates: ResolvedRates) => void;
   markUnavailable: (cartItemId: string) => void;
   // Lookup failed (network/5xx): the line keeps its last known price and offers a retry.
@@ -47,6 +51,7 @@ function withoutCorrectionFlags(item: CartItem): CartItem {
   const rest = { ...item };
   delete rest.quantityCorrected;
   delete rest.originalQuantity;
+  delete rest.stock;
   return rest;
 }
 
@@ -80,9 +85,30 @@ export const useCartStore = create<CartStore>()(
       isOpen: false,
       appliedCoupon: null,
       unavailableIds: [],
+      stockByProduct: {},
       rateErrorIds: [],
       pendingRemovals: [],
       clearPendingRemovals: () => set((state) => (state.pendingRemovals.length ? { pendingRemovals: [] } : state)),
+
+      setProductStock: (productId, stock) =>
+        set((state) => {
+          const prev = state.stockByProduct[productId];
+          if (prev && prev.inStock === stock.inStock && prev.available === stock.available) return state;
+          return { stockByProduct: { ...state.stockByProduct, [productId]: stock } };
+        }),
+
+      applyStockFromLines: (lines) =>
+        set((state) => {
+          let next = state.stockByProduct;
+          for (const line of lines) {
+            const stock = line.stock;
+            if (!stock) continue;
+            const prev = next[line.product.id];
+            if (prev && prev.inStock === stock.inStock && prev.available === stock.available) continue;
+            next = { ...next, [line.product.id]: stock };
+          }
+          return next === state.stockByProduct ? state : { stockByProduct: next };
+        }),
 
       setRateError: (cartItemId, failed) =>
         set((state) => {
@@ -160,10 +186,20 @@ export const useCartStore = create<CartStore>()(
       },
 
       removeItem: (cartItemId) =>
-        set((state) => ({
-          items: state.items.filter((i) => i.cartItemId !== cartItemId),
-          pendingRemovals: state.pendingRemovals.includes(cartItemId) ? state.pendingRemovals : [...state.pendingRemovals, cartItemId],
-        })),
+        set((state) => {
+          const removed = state.items.find((i) => i.cartItemId === cartItemId);
+          const items = state.items.filter((i) => i.cartItemId !== cartItemId);
+          // A stale flag for a product no longer in the cart must not come back with it.
+          const gone = removed && !items.some((i) => i.product.id === removed.product.id) ? removed.product.id : null;
+          const stockByProduct = gone && gone in state.stockByProduct
+            ? Object.fromEntries(Object.entries(state.stockByProduct).filter(([id]) => id !== gone))
+            : state.stockByProduct;
+          return {
+            items,
+            stockByProduct,
+            pendingRemovals: state.pendingRemovals.includes(cartItemId) ? state.pendingRemovals : [...state.pendingRemovals, cartItemId],
+          };
+        }),
 
       updateQuantity: (cartItemId, requested) =>
         set((state) => ({
@@ -277,7 +313,7 @@ export const useCartStore = create<CartStore>()(
       // Coupon is cleared when items change significantly (backend will revalidate anyway)
       setAppliedCoupon: (coupon) => set({ appliedCoupon: coupon }),
 
-      clearCart: () => set({ items: [], appliedCoupon: null }),
+      clearCart: () => set({ items: [], appliedCoupon: null, stockByProduct: {} }),
       openCart: () => set({ isOpen: true }),
       closeCart: () => set({ isOpen: false }),
       toggleCart: () => set((state) => ({ isOpen: !state.isOpen })),

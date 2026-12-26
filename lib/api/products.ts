@@ -50,6 +50,8 @@ export interface BackendProductCard {
   listing_mrp?: number | null;
   listing_discount_percent?: number | null;
   listing_query?: string | null;
+  // Absent on a backend that predates stock tracking: treated as in stock.
+  in_stock?: boolean;
   rating: number;
   review_count: number;
   // Not exposed by the public API yet; sitemap lastmod uses it once present.
@@ -134,6 +136,7 @@ export interface BackendSearchDoc {
   // Not indexed by Typesense yet — treated as optional/absent, same posture as
   // category_slug/category_name below, until search results carry it too.
   medium_url?: string | null;
+  in_stock?: boolean;
 }
 
 // ─── Default print spec (used for card-shape products that lack full specs) ───
@@ -239,6 +242,7 @@ export function mapCard(c: BackendProductCard): Product {
     priceFrom: c.price_from ?? undefined,
     ...discountFields({ mrp: c.mrp_from, percent: c.discount_percent, amount: c.discount_amount, onSale: c.on_sale }),
     ...quantityFields(c),
+    inStock: c.in_stock ?? true,
     updatedAt: c.updated_at ?? null,
     customizationMode: "none" as CustomizationMode,
     templateFields: [],
@@ -344,6 +348,7 @@ export function mapDetail(d: BackendProductDetail): Product {
     priceFrom: d.price_from ?? undefined,
     ...discountFields({ mrp: d.mrp_from, percent: d.discount_percent, amount: d.discount_amount, onSale: d.on_sale }),
     ...quantityFields(d),
+    inStock: d.in_stock ?? true,
     listingOffer: mapListingOffer(d.listing_offer),
     discountEndsAt: d.discount_ends_at ?? undefined,
     seo: d.seo
@@ -394,6 +399,8 @@ export function mapSearchDoc(
     priceFrom: d.base_price ?? undefined,
     ...discountFields({ mrp: d.base_mrp, percent: d.discount_percent, amount: d.discount_amount, onSale: d.has_discount }),
     ...quantityFields(d),
+    // Typesense does not index stock, so an old or cached doc reads as in stock; the live value comes from the backend join.
+    inStock: d.in_stock ?? true,
     customizationMode: "none" as CustomizationMode,
     templateFields: [],
   };

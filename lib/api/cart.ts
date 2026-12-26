@@ -39,6 +39,10 @@ export interface BackendCartItem {
   maxQuantity?: number | null;
   quantityCorrected?: boolean | null;
   originalQuantity?: number | null;
+  // Absent on a backend that predates stock tracking; never sent on sync.
+  inStock?: boolean;
+  insufficientStock?: boolean;
+  available?: number | null;
 }
 
 // ─── Mappers ──────────────────────────────────────────────────────────────────
@@ -83,6 +87,7 @@ export function mapCartItem(b: BackendCartItem): CartItem {
     pricePerUnit: b.pricePerUnit,
     totalPrice: b.totalPrice,
     mrpPerUnit: b.mrpPerUnit ?? undefined,
+    ...(b.inStock !== undefined && { stock: { inStock: b.inStock, available: b.available ?? null } }),
     ...(b.quantityCorrected && { quantityCorrected: true, originalQuantity: b.originalQuantity ?? undefined }),
   };
 }

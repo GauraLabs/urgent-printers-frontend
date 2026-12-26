@@ -22,7 +22,7 @@ type JsonLdProduct = Pick<
   Product,
   | "name" | "description" | "images" | "slug" | "categorySlug" | "unitLabel"
   | "listingOffer" | "reviewCount" | "averageRating"
-> & Partial<Pick<Product, "id" | "shortDescription" | "categoryName" | "categoryPath" | "turnaroundOptions">>;
+> & Partial<Pick<Product, "id" | "inStock" | "shortDescription" | "categoryName" | "categoryPath" | "turnaroundOptions">>;
 
 function dayRange(range: { min: number; max: number }): Record<string, unknown> {
   return { "@type": "QuantitativeValue", minValue: range.min, maxValue: range.max, unitCode: "DAY" };
@@ -102,7 +102,7 @@ export function buildOffer(product: JsonLdProduct, siteUrl: string, now: Date = 
     priceCurrency: "INR",
     price: price.toFixed(2),
     ...(endsAt && { priceValidUntil: endsAt }),
-    availability: offer.inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+    availability: offer.inStock && product.inStock !== false ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
     itemCondition: "https://schema.org/NewCondition",
     seller: { "@type": "Organization", name: "Urgent Printers" },
     shippingDetails: buildShippingDetails(price, product.turnaroundOptions),
