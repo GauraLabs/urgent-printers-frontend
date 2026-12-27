@@ -19,7 +19,7 @@ export default function PrivacyPage() {
         <li><strong>Order data</strong> — delivery address, order history, payment method (we do not store full card details)</li>
         <li><strong>Usage data</strong> — pages visited, device type, browser via cookies</li>
         <li><strong>Artwork files</strong> — files you upload for printing, stored securely and kept as long as we need them for your order and for reorders (see Data Retention)</li>
-        <li><strong>WhatsApp chat data</strong> — if you message us on WhatsApp, your WhatsApp number (or WhatsApp user ID), profile name, messages and any files you send</li>
+        <li><strong>WhatsApp chat data</strong> — if you message us on WhatsApp, your WhatsApp number (or WhatsApp user ID), profile name and messages, including any captions. We do not download or keep files you send us on WhatsApp</li>
       </ul>
       <h2>How We Use Your Information</h2>
       <ul>
@@ -43,7 +43,7 @@ export default function PrivacyPage() {
       <h2>Google Customer Reviews</h2>
       <p>After you place an order, we may show you a Google Customer Reviews invitation. If you choose to opt in, your email address, order number, delivery country and estimated delivery date are shared with Google, which will email you a short survey about your Urgent Printers experience. Google handles this data under its own <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>. Nothing is shared unless you opt in.</p>
       <h2>Data Retention</h2>
-      <p>Account data is retained for the duration of your account. Order data is retained for 7 years as required by Indian tax law. Artwork files are kept for as long as we need them for your order and for reorders. We delete them if you ask us to at <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>. WhatsApp chats and the files sent in them are kept for 180 days, then deleted. A file we use for an order may be kept with that order.</p>
+      <p>Account data is retained for the duration of your account. Order data is retained for 7 years as required by Indian tax law. Artwork files are kept for as long as we need them for your order and for reorders. We delete them if you ask us to at <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>. WhatsApp chats are kept for 180 days, then deleted.</p>
       <h2>Your Rights</h2>
       <p>You may access, correct, or request deletion of your personal data by emailing <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>.</p>
       <h2>Contact</h2>
