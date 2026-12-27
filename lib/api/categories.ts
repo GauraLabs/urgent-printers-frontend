@@ -129,7 +129,7 @@ export async function getCategories(): Promise<Category[]> {
     // The root-layout Header calls this on every page, so it must be cached; the tag
     // lets /api/revalidate/products bust it when a catalog change moves product counts.
     const data = await apiFetch<BackendCategoryWithChildren[]>("/categories?include_children=true", {
-      next: { revalidate: 300, tags: [CATEGORIES_CACHE_TAG] },
+      next: { revalidate: 3600, tags: [CATEGORIES_CACHE_TAG] },
     });
     return flattenCategoryTree(data).map(mapCategory);
   } catch (err) {

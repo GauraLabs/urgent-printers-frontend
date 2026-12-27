@@ -35,6 +35,8 @@ function mapNavLink(link: BackendNavLink): NavLink {
 
 // ─── API functions ────────────────────────────────────────────────────────────
 
+export const NAV_LINKS_CACHE_TAG = "nav-links";
+
 export async function getNavLinks(placement: "header" | "footer"): Promise<NavLink[]> {
   // REAL API: GET /api/v1/content/nav-links?placement=header|footer — pre-filtered to active links with active categories
   if (!process.env.NEXT_PUBLIC_API_URL) {
@@ -42,7 +44,7 @@ export async function getNavLinks(placement: "header" | "footer"): Promise<NavLi
   }
   try {
     const data = await apiFetch<BackendNavLink[]>(`/content/nav-links?placement=${placement}`, {
-      next: { revalidate: 300, tags: ["nav-links"] },
+      next: { revalidate: 3600, tags: [NAV_LINKS_CACHE_TAG] },
     });
     return data.map(mapNavLink);
   } catch (err) {

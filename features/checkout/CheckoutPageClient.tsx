@@ -25,6 +25,7 @@ import { buildClientPricing } from "./clientPricing";
 import { computeReviewPricing } from "./reviewPricing";
 import { resolveCod, codBlockApplies, type ServerCodBlock } from "./cod";
 import { applyPreviewPrices, pricesDiffer } from "./repricing";
+import { useStorefront } from "@/features/site-status/StorefrontUpdates";
 import type { SiteStatus } from "@/lib/api/siteStatus";
 import { isCheckoutInProgressError, isCouponRateLimitedError, isInfrastructureFailure } from "@/lib/api/errorClassification";
 import { estimateOrderTotal } from "@/lib/constants/shipping";
@@ -132,8 +133,10 @@ export function CheckoutPageClient({ siteStatus }: CheckoutPageClientProps) {
   const autoRepreviewsRef = useRef(0);
   const [priceNotice,    setPriceNotice]    = useState<string | null>(null);
   const [personalisationNotice, setPersonalisationNotice] = useState<PersonalisationNotice | null>(null);
-  const [refreshedStatus, setRefreshedStatus] = useState<SiteStatus | null>(null);
-  const liveStatus = refreshedStatus ?? siteStatus;
+  const streamedStatus = useStorefront()?.status;
+  const [codRefresh, setCodRefresh] = useState<{ source: SiteStatus; cod: SiteStatus["cod"] } | null>(null);
+  const liveStatus = streamedStatus ?? siteStatus;
+  const currentCod = codRefresh?.source === liveStatus ? codRefresh.cod : liveStatus.cod;
   const [codNotice,      setCodNotice]      = useState<string | null>(null);
   // Set when the server rejected COD on create. Cleared by a fresh preview, a changed
   // COD config, or re-entering the payment step, so a failed refresh can't strand it.
@@ -151,12 +154,12 @@ export function CheckoutPageClient({ siteStatus }: CheckoutPageClientProps) {
     } catch {
       estimate = null;
     }
-    const base = resolveCod(liveStatus.cod, estimate, preview);
-    if (codBlockApplies(serverCodBlock, liveStatus.cod) && !base.reason) {
+    const base = resolveCod(currentCod, estimate, preview);
+    if (codBlockApplies(serverCodBlock, currentCod) && !base.reason) {
       return { available: false, reason: serverCodBlock.reason };
     }
     return base;
-  }, [liveStatus.cod, items, appliedCoupon, preview, serverCodBlock]);
+  }, [currentCod, items, appliedCoupon, preview, serverCodBlock]);
 
   // Only an authoritative signal flips the customer's choice: a settled preview
   // (or the 422 path). Before that, the client estimate just drives the card's
@@ -664,6 +667,12 @@ export function CheckoutPageClient({ siteStatus }: CheckoutPageClientProps) {
       // The server is asked first: a payment that completed in the meantime must not be paid for again.
       if (recheckOrder && (await payment.recheck({ id: recheckOrder.orderId, orderNumber: recheckOrder.orderNumber }))) return;
 
+      if (liveStatus.orders_halted) {
+        toast.error(liveStatus.message ?? "Orders are temporarily paused.");
+        release();
+        return;
+      }
+
       // Make sure the gateway can open before an order exists, so a blocked script never leaves an unpaid order.
       if (paymentMethod === "online" && !(await loadRazorpay())) {
         toast.error("Payment gateway failed to load. Please refresh the page and try again.");
@@ -812,10 +821,10 @@ export function CheckoutPageClient({ siteStatus }: CheckoutPageClientProps) {
       } else if (isCodUnavailableError(err)) {
         const msg = err instanceof Error ? err.message : "Cash on Delivery is currently unavailable";
         setPaymentMethod("online");
-        setServerCodBlock({ reason: msg, config: liveStatus.cod });
+        setServerCodBlock({ reason: msg, config: currentCod });
         setCodNotice(`${msg}. We switched you to online payment.`);
         toast.error(msg);
-        void getSiteStatus().then(setRefreshedStatus);
+        void getSiteStatus().then(({ cod }) => setCodRefresh({ source: liveStatus, cod }));
         void runPreview(address, token, "Totals below use the latest prices. Review them before placing your order.");
       } else if (showPersonalisationError(err, items, (href) => router.push(href))) {
         setPersonalisationNotice(describePersonalisationError(err, items));
@@ -931,8 +940,8 @@ export function CheckoutPageClient({ siteStatus }: CheckoutPageClientProps) {
           isPlacing={isPlacing || payment.busy}
           paymentChecking={checkingStage !== null}
           paymentPanel={reviewPanel}
-          ordersHalted={siteStatus.orders_halted}
-          haltMessage={siteStatus.message}
+          ordersHalted={liveStatus.orders_halted}
+          haltMessage={liveStatus.message}
           priceNotice={priceNotice}
           personalisationNotice={personalisationNotice}
           onRetryPreview={retryPreview}

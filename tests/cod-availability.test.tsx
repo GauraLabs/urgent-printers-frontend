@@ -7,6 +7,7 @@ import { mapPreview, isPriceChangedError, isCodUnavailableError } from "@/lib/ap
 import { cartItemOnSale, orderOnSale, previewRepriced } from "./fixtures/mrp-contract";
 import { mapOrderDetail } from "@/lib/api/orders";
 import { evaluateCod, resolveCod, codBlockApplies, type CodConfig } from "@/features/checkout/cod";
+import { useStorefront } from "@/features/site-status/StorefrontUpdates";
 import { mapSiteStatusCod } from "@/lib/api/siteStatus";
 
 const api = vi.hoisted(() => ({
@@ -20,6 +21,7 @@ const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn(), success:
 vi.mock("@/lib/api", () => ({ ...api, isPriceChangedError, isCodUnavailableError, isQuantityLimitError: () => false, getCart: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), push: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast }));
+vi.mock("@/features/site-status/StorefrontUpdates", () => ({ useStorefront: vi.fn(() => null) }));
 vi.mock("@/features/site-status/trackConnectivity", () => ({ trackConnectivity: <T,>(p: Promise<T>) => p }));
 vi.mock("@/features/checkout/AddressStep", () => ({
   AddressStep: ({ onNext }: { onNext: (a: unknown) => void }) => (
@@ -91,8 +93,29 @@ async function toPayment() {
 describe("PaymentStep COD card in checkout", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(useStorefront).mockReturnValue(null);
     useCartStore.setState({ items: [mapCartItem(cartItemOnSale)], appliedCoupon: null });
     useAuthStore.setState({ token: "tok" });
+  });
+
+  it("disables and restores an open order review when the live pause changes", async () => {
+    api.previewOrder.mockResolvedValue(previewWith({ codAvailable: true }));
+    const initial = status(cfg());
+    const page = <CheckoutPageClient siteStatus={initial} />;
+    const { rerender } = render(page);
+    const user = await toPayment();
+    await user.click(screen.getByRole("radio", { name: /Cash on Delivery/ }));
+    await user.click(screen.getByRole("button", { name: /Continue to Review/ }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /Place Order/i })).toBeEnabled());
+
+    vi.mocked(useStorefront).mockReturnValue({ status: { ...initial, orders_halted: true, message: "Back soon" }, announcement: null });
+    rerender(<CheckoutPageClient siteStatus={initial} />);
+    expect(screen.getByRole("button", { name: "Orders paused" })).toBeDisabled();
+    expect(screen.getByText("Back soon")).toBeVisible();
+    expect(api.createOrder).not.toHaveBeenCalled();
+    vi.mocked(useStorefront).mockReturnValue(null);
+    rerender(<CheckoutPageClient siteStatus={initial} />);
+    expect(screen.getByRole("button", { name: /Place Order/i })).toBeEnabled();
   });
 
   it("shows the COD card disabled with an associated reason, not hidden", async () => {

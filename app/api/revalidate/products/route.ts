@@ -1,6 +1,7 @@
 import { timingSafeEqual, createHash } from "crypto";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { CATEGORIES_CACHE_TAG } from "@/lib/api/categories";
+import { NAV_LINKS_CACHE_TAG } from "@/lib/api/navLinks";
 import { PRODUCTS_CACHE_TAG } from "@/lib/api/products";
 import { NextResponse, type NextRequest } from "next/server";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
@@ -44,10 +45,17 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ message: plan.error }, { status: 400 });
   }
 
-  // Page-level product fetches carry no cache tags (freshness comes from page-level
-  // `revalidate = 60`), so pages are invalidated by path. Any product change can move a
-  // category's productCount, which the header menu shows.
-  revalidateTag(CATEGORIES_CACHE_TAG, { expire: 0 });
+  if (!plan.all && plan.navigationOnly) {
+    revalidateTag(NAV_LINKS_CACHE_TAG, { expire: 0 });
+    return NextResponse.json({ revalidated: true, paths: 0 });
+  }
+
+  // Stock reservations affect listings but the header counts active products
+  // regardless of inventory. Expiring its tags also invalidates unrelated pages.
+  if (plan.all || !plan.stockOnly) {
+    revalidateTag(NAV_LINKS_CACHE_TAG, { expire: 0 });
+    revalidateTag(CATEGORIES_CACHE_TAG, { expire: 0 });
+  }
   revalidateTag(PRODUCTS_CACHE_TAG, { expire: 0 });
   for (const path of SEO_CATALOG_PATHS) revalidatePath(path);
 

@@ -1,6 +1,8 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { getAnnouncement } from "@/lib/api";
+import { useStorefront } from "@/features/site-status/StorefrontUpdates";
 import { AnnouncementCountdown } from "./AnnouncementCountdown";
 
 const PLACEHOLDER = "{{timer}}";
@@ -23,14 +25,30 @@ function renderMessage(message: string, targetIso: string): ReactNode[] {
   return nodes;
 }
 
-export async function AnnouncementBar() {
-  const announcement = await getAnnouncement();
+export function AnnouncementBar() {
+  const announcement = useStorefront()?.announcement;
+  const [expiredTarget, setExpiredTarget] = useState<string | null>(null);
+  const target = announcement?.message.includes(PLACEHOLDER) ? announcement.countdown_end_at : null;
+  useEffect(() => {
+    if (!target) return;
+    const expiry = target;
+    const deadline = Date.parse(expiry);
+    // Long countdowns exceed the browser's signed 32-bit timer limit.
+    let timer: number;
+    function checkExpiry() {
+      const remaining = deadline - Date.now();
+      if (remaining > 0) timer = window.setTimeout(checkExpiry, Math.min(remaining, 2_147_483_647));
+      else setExpiredTarget(expiry);
+    }
+    if (Number.isFinite(deadline)) checkExpiry();
+    return () => window.clearTimeout(timer);
+  }, [target]);
   if (!announcement) return null;
 
   const countdownTarget = announcement.countdown_end_at;
   const hasPlaceholder = announcement.message.includes(PLACEHOLDER);
-  const active = countdownTarget !== null && isInFuture(countdownTarget);
-  const expired = hasPlaceholder && countdownTarget !== null && !isInFuture(countdownTarget);
+  const active = countdownTarget !== null && expiredTarget !== countdownTarget && isInFuture(countdownTarget);
+  const expired = hasPlaceholder && countdownTarget !== null && !active;
   if (expired) return null;
 
   const content =
@@ -42,10 +60,11 @@ export async function AnnouncementBar() {
 
   return (
     <div
+      role="status"
       className="flex items-center justify-center gap-2 text-center text-xs sm:text-sm font-medium py-2 px-4"
       style={{ backgroundColor: announcement.bg_color, color: announcement.text_color }}
     >
-      <p className="truncate min-w-0">
+      <p className="min-w-0 break-words">
         {content}
         {announcement.link_url && announcement.link_text && (
           <>
