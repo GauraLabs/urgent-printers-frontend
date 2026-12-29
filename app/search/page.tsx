@@ -10,7 +10,7 @@ import { getRealCategoryImage } from "@/features/navigation/categoryImage";
 import { Breadcrumb } from "@/components/common/Breadcrumb";
 import { SearchPageProvider, SearchPageForm, SearchResultsFrame } from "@/features/products/SearchPageClient";
 import { ROUTES } from "@/lib/constants/routes";
-import { FALLBACK_POPULAR_SEARCHES } from "@/lib/constants/popularSearches";
+import { withFallbackSearches } from "@/lib/constants/popularSearches";
 
 interface PageProps {
   searchParams: Promise<{ q?: string }>;
@@ -40,7 +40,7 @@ export default async function SearchPage({ searchParams }: PageProps) {
     getPopularSearches(),
   ]);
 
-  const terms = popularSearches.length > 0 ? popularSearches : FALLBACK_POPULAR_SEARCHES;
+  const terms = withFallbackSearches(popularSearches);
 
   return (
     <SearchPageProvider>
@@ -107,6 +107,7 @@ export default async function SearchPage({ searchParams }: PageProps) {
               <Link
                 key={term}
                 href={`${ROUTES.search}?q=${encodeURIComponent(term)}`}
+                rel="nofollow"
                 className="px-4 py-2 rounded-full text-sm font-medium border border-border bg-card hover:border-primary/50 hover:bg-primary/5 hover:text-primary transition-all"
               >
                 {term}

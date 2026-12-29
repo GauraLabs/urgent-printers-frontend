@@ -173,14 +173,15 @@ export function ProductCard({ product, className, sizes = DEFAULT_SIZES }: Produ
             Out of stock
           </Badge>
         )}
-
-        <WishlistButton
-          productId={product.id}
-          productSlug={product.slug}
-          productName={product.name}
-          productImage={product.images[0]}
-        />
       </div>
+
+      {/* Outside the image frame: its will-change-transform stacking context would put the heart under the card link. */}
+      <WishlistButton
+        productId={product.id}
+        productSlug={product.slug}
+        productName={product.name}
+        productImage={product.images[0]}
+      />
 
       {/* Content — the image frame above now carries its own mb-3 gap, so no extra
           pt-* here to avoid doubling the visual space before the category eyebrow. */}
