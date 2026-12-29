@@ -3,6 +3,7 @@ import { mockCategories } from "@/lib/mock-data";
 import { delay } from "./delay";
 import { apiFetch } from "./client";
 import { logApiError } from "./logApiError";
+import { isGoneError } from "./errorClassification";
 
 // ─── Backend shape ────────────────────────────────────────────────────────────
 
@@ -138,6 +139,7 @@ export async function getCategories(): Promise<Category[]> {
   }
 }
 
+/** null means the API said the category does not exist; any other failure throws, so it is never cached as a 404. */
 export async function getCategoryBySlug(slug: string): Promise<Category | null> {
   // REAL API: GET /api/v1/categories/{slug}
   if (!process.env.NEXT_PUBLIC_API_URL) {
@@ -148,7 +150,8 @@ export async function getCategoryBySlug(slug: string): Promise<Category | null> 
     const data = await apiFetch<BackendCategory>(`/categories/${slug}`);
     return mapCategory(data);
   } catch (err) {
+    if (isGoneError(err)) return null;
     logApiError(`getCategoryBySlug(${slug})`, err);
-    return null;
+    throw err;
   }
 }

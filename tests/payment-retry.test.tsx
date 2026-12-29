@@ -10,7 +10,7 @@ import type { OrderCard, User } from "@/types";
 
 const api = vi.hoisted(() => ({
   createOrder: vi.fn(), previewOrder: vi.fn(), verifyPayment: vi.fn(), getOrderById: vi.fn(),
-  getOrders: vi.fn(), getProductBySlug: vi.fn(), cancelOrder: vi.fn(), downloadReceipt: vi.fn(),
+  getOrders: vi.fn(), lookupProductBySlug: vi.fn(), cancelOrder: vi.fn(), downloadReceipt: vi.fn(),
 }));
 const nav = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));
 const route = vi.hoisted(() => ({ id: "10" }));
@@ -99,7 +99,7 @@ beforeEach(() => {
   api.createOrder.mockResolvedValue(onlineOrder());
   api.getOrderById.mockResolvedValue(onlineOrder());
   api.verifyPayment.mockResolvedValue(undefined);
-  api.getProductBySlug.mockResolvedValue(null);
+  api.lookupProductBySlug.mockResolvedValue({ status: "gone" });
 });
 afterEach(() => {
   delete window.Razorpay;

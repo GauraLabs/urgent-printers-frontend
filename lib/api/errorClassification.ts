@@ -25,6 +25,11 @@ export function isInfrastructureFailure(err: unknown): boolean {
   return false;
 }
 
+/** The only API answers that mean "this does not exist"; anything else is a failure to find out. */
+export function isGoneError(err: unknown): boolean {
+  return err instanceof ApiError && (err.status === 404 || err.status === 410);
+}
+
 /** 429 coupon_rate_limited: too many failed coupon guesses. Not an outage, and says nothing about the coupon itself. */
 export function isCouponRateLimitedError(err: unknown): err is ApiError {
   return err instanceof ApiError && err.status === 429 && err.code === "coupon_rate_limited";
