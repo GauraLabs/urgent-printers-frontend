@@ -109,6 +109,7 @@ export async function getProducts(filters: ProductFilters): Promise<PaginatedRes
 | Hydration mismatch on cart count / auth | `useMounted` in `HeaderActions` + `MobileBottomNav` |
 | Moved-product 308 and 404s returned HTTP 200 | No `loading.tsx` anywhere under `app/products/` (its Suspense shell flushes 200 before `notFound()`/`permanentRedirect()`); guarded by `tests/subcategories.test.ts` |
 | Subcategories never reached the storefront | Backend `GET /categories` returns top-level only; `getCategories()` uses `?include_children=true` and `flattenCategoryTree` |
+| Product-card heart could not be clicked (the card link covered it) | `WishlistButton` is a sibling of the image frame in `ProductCard`, never inside it: the frame's `will-change-transform` makes a stacking context that traps its `z-10` under the stretched link |
 | Theme dropdown crash | `DropdownMenuLabel` must be inside `DropdownMenuGroup` |
 | LCP image warning | `loading="eager"` on hero banner and first product gallery slide |
 | `node-domexception` warning | `shadcn` is in `devDependencies` — do not move it to `dependencies` |

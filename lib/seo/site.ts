@@ -16,6 +16,7 @@ export const CONTACT_PHONE_DISPLAY = "+91 95281 91807";
 export const CONTACT_PHONE_HREF = "tel:+919528191807";
 export const CONTACT_PHONE_E164_DASHED = "+91-95281-91807";
 export const SUPPORT_EMAIL = "support@urgentprinters.com";
+export const INSTAGRAM_URL = "https://www.instagram.com/urgent.printerss";
 export const PRIVACY_EMAIL = "privacy@urgentprinters.com";
 export const BUSINESS_ADDRESS = "Urgent Printers, Kotwali Rd, Tilak Dwar, Mathura, Uttar Pradesh 281001, India";
 

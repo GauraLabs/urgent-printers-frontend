@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -9,6 +10,7 @@ import {
   MapPin,
   UserCircle,
   LogOut,
+  Loader2,
 } from "lucide-react";
 import { useAuthStore } from "@/features/auth/store";
 import { endLocalSession } from "@/features/auth/clearDeviceUserData";
@@ -29,7 +31,14 @@ export function AccountNav() {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
 
+  const [signingOut, setSigningOut] = useState(false);
+  const signingOutRef = useRef(false);
+
+  // Never reset: the button stays pending until the sign-out removes it.
   async function handleLogout() {
+    if (signingOutRef.current) return;
+    signingOutRef.current = true;
+    setSigningOut(true);
     try {
       await logout();
     } catch {
@@ -76,11 +85,18 @@ export function AccountNav() {
         })}
 
         <button
+          type="button"
           onClick={handleLogout}
-          className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/5 transition-colors mt-2 w-full text-left"
+          disabled={signingOut}
+          aria-busy={signingOut}
+          className="disabled:pointer-events-none disabled:opacity-70 flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/5 transition-colors mt-2 w-full text-left"
         >
-          <LogOut size={16} className="shrink-0" />
-          Sign Out
+          {signingOut ? (
+            <Loader2 size={16} className="shrink-0 animate-spin" aria-hidden="true" />
+          ) : (
+            <LogOut size={16} className="shrink-0" />
+          )}
+          {signingOut ? "Signing out…" : "Sign Out"}
         </button>
       </nav>
     </aside>

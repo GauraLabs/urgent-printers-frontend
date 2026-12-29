@@ -94,8 +94,8 @@
 
   /* Status */
   --destructive: oklch(0.577 0.245 27.325);
-  --success: oklch(0.62 0.14 145);
-  --success-foreground: oklch(0.13 0 0);
+  --success: oklch(0.50 0.13 145);
+  --success-foreground: oklch(1 0 0);
 
   /* Borders / inputs */
   --border: oklch(0.90 0.02 35);
