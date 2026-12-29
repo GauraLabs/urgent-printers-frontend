@@ -86,6 +86,12 @@ export async function getProducts(filters: ProductFilters): Promise<PaginatedRes
 - `app/api/revalidate/products/route.ts` revalidates pages by path (page-level product fetches have no tags), and on every call also revalidates the `categories` and `products` tags (`products` tags only the SEO listing) plus `/sitemap.xml` and `/llms.txt`. Never call `cookies()` in a layout (kills static generation).
 - Tests: `npm test` (Vitest 3 + jsdom + Testing Library, `tests/`; same stack as the admin panel). Vitest 5 conflicts with the repo's `@types/node ^20` pin, so stay on 3.x.
 
+## Sign-in panel and artwork upload
+
+- Login flows live in `features/auth/SignInMethods.tsx`, shared by `/auth/login` and `features/auth/SignInPanel.tsx` (in-page sheet/dialog, always lazy-loaded so Firebase stays out of page bundles). reCAPTCHA elements come from `useRecaptcha` (one fresh element per verifier, never a fixed id).
+- Artwork upload requires sign-in: `ArtworkUpload` holds the picked file and uploads it after sign-in. Don't remount it on auth changes.
+- For a customer action that needs a token right after page load, use `ensureAccessToken()`; never treat `isAuthenticated && !token` as a guest.
+
 ## Security headers, Razorpay, idempotency
 
 - `next.config.ts` -> `lib/security/headers.ts`: nosniff, referrer, X-Frame-Options, Permissions-Policy, enforcing `frame-ancestors 'self'` CSP, and the full CSP as **Report-Only**. Add any new third-party origin there before flipping it to enforcing.

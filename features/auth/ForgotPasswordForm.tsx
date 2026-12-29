@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -8,10 +8,17 @@ import { Loader2 } from "lucide-react";
 import { FormField } from "@/components/common/FormField";
 import { FORGOT_PASSWORD_GENERIC_MESSAGE, requestPasswordReset } from "@/lib/api/auth";
 import { ROUTES } from "@/lib/constants/routes";
+import { safeRedirect } from "@/lib/safeRedirect";
 import { cn } from "@/lib/utils";
 import { forgotPasswordSchema, type ForgotPasswordValues } from "./passwordSchemas";
 
+const subscribeNever = () => () => {};
+const readRedirect = () => safeRedirect(new URLSearchParams(window.location.search).get("redirect"), "");
+const serverRedirect = () => "";
+
 export function ForgotPasswordForm() {
+  // Read on the client so the page stays static.
+  const redirect = useSyncExternalStore(subscribeNever, readRedirect, serverRedirect);
   const [sent, setSent] = useState(false);
   const [failed, setFailed] = useState(false);
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<ForgotPasswordValues>({
@@ -72,7 +79,10 @@ export function ForgotPasswordForm() {
         </form>
       )}
 
-      <Link href={ROUTES.login} className="text-xs text-primary hover:underline text-center">
+      <Link
+        href={redirect ? `${ROUTES.login}?redirect=${encodeURIComponent(redirect)}` : ROUTES.login}
+        className="text-xs text-primary hover:underline text-center"
+      >
         Back to sign in
       </Link>
     </div>
