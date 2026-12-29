@@ -8,7 +8,7 @@ import {
   SHIPPING_THRESHOLD,
   STANDARD_TRANSIT_DAYS,
 } from "@/lib/constants/shipping";
-import { SITE_URL, SITE_NAME, absoluteUrl, CONTACT_PHONE_E164_DASHED, SUPPORT_EMAIL } from "@/lib/seo/site";
+import { SITE_URL, SITE_NAME, absoluteUrl, CONTACT_PHONE_E164_DASHED, SUPPORT_EMAIL, INSTAGRAM_URL } from "@/lib/seo/site";
 
 export { SITE_URL };
 
@@ -223,7 +223,7 @@ export function buildOrganizationJsonLd(siteUrl: string = SITE_URL): Record<stri
       availableLanguage: ["en", "hi"],
     },
     sameAs: [
-      "https://www.instagram.com/urgent_printers_2026",
+      INSTAGRAM_URL,
       "https://www.facebook.com/people/Urgent-Printers/61591832844842/",
     ],
   };

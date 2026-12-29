@@ -6,10 +6,10 @@ import { FooterLinkGroup } from "./FooterLinkGroup";
 import { Separator } from "@/components/ui/separator";
 import { getNavLinks } from "@/lib/api";
 import { ROUTES } from "@/lib/constants/routes";
-import { CONTACT_PHONE_DISPLAY, CONTACT_PHONE_HREF } from "@/lib/seo/site";
+import { CONTACT_PHONE_DISPLAY, CONTACT_PHONE_HREF, INSTAGRAM_URL } from "@/lib/seo/site";
 
 const SOCIAL_LINKS = [
-  { label: "Instagram", href: "https://www.instagram.com/urgent_printers_2026", icon: InstagramIcon },
+  { label: "Instagram", href: INSTAGRAM_URL, icon: InstagramIcon },
   { label: "Facebook", href: "https://www.facebook.com/people/Urgent-Printers/61591832844842/", icon: FacebookIcon },
 ];
 

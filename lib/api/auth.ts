@@ -1,5 +1,5 @@
 import type { User } from "@/types";
-import { apiFetch, ApiError } from "./client";
+import { apiFetch, ApiError, NetworkError } from "./client";
 import { logApiError } from "./logApiError";
 import { refreshSession, broadcastLogout } from "./refreshSession";
 
@@ -270,13 +270,27 @@ export async function refreshTokens(): Promise<string | null> {
   throw outcome.error;
 }
 
+export const LOGOUT_TIMEOUT_MS = 5000;
+
 export async function logout(token?: string): Promise<void> {
   // REAL API: POST /api/v1/auth/logout  (clears refresh_token cookie server-side)
-  await apiFetch(`${AUTH}/logout`, {
-    method: "POST",
-    ...(token && { headers: { Authorization: `Bearer ${token}` } }),
-  });
-  broadcastLogout();
+  // The wait is capped but the request is not aborted: a late response can still clear the cookie.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      apiFetch(`${AUTH}/logout`, {
+        method: "POST",
+        ...(token && { headers: { Authorization: `Bearer ${token}` } }),
+      }),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new NetworkError("Logout timed out")), LOGOUT_TIMEOUT_MS);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+    // Callers sign this device out even when the server call fails, so other tabs must follow.
+    broadcastLogout();
+  }
 }
 
 // ─── Legacy (email OTP verify — kept for email registration path if needed) ───

@@ -28,8 +28,8 @@ const JUSTIFY: Record<Align, string> = { start: "justify-start", center: "justif
 
 // Tinted background + foreground text rather than a solid fill: foreground
 // contrasts with the page background in every theme and in light and dark
-// mode (>= 9.9:1 measured), where success/destructive fills with white text
-// fall to ~3:1.
+// mode (>= 9.9:1 measured), where the dark-mode success/destructive fills
+// with white text fall to ~3:1.
 export function DiscountBadge({ percent, className }: { percent: number; className?: string }) {
   return (
     <span
