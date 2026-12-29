@@ -27,6 +27,7 @@ interface GoogleAccountsId {
   }): void;
   prompt(momentListener?: (notification: PromptMomentNotification) => void): void;
   renderButton(parent: HTMLElement, options: Record<string, unknown>): void;
+  cancel?(): void;
   disableAutoSelect(): void;
   revoke(hint: string, callback: () => void): void;
 }

@@ -1,4 +1,4 @@
-import { API_URL } from "./client";
+import { API_URL, apiFetch } from "./client";
 
 async function artworkFetch<T>(
   path: string,
@@ -52,10 +52,11 @@ export async function presignArtwork(
   body: PresignRequest,
   token?: string
 ): Promise<PresignResponse> {
-  return artworkFetch<PresignResponse>(`/artwork/presign`, {
+  // REAL API: POST /api/v1/artwork/presign — apiFetch so an expired token is refreshed and retried once
+  return apiFetch<PresignResponse>(`/artwork/presign`, {
     method: "POST",
     body: JSON.stringify(body),
-    token,
+    ...(token && { headers: { Authorization: `Bearer ${token}` } }),
   });
 }
 
