@@ -8,6 +8,8 @@ import { FiltersDrawer } from "./FiltersDrawer";
 import { ActiveFilters } from "./ActiveFilters";
 import { FilterControls } from "./FilterControls";
 import { useProductFilters } from "./useProductFilters";
+import { useKeepListingScroll } from "./listingHandoff";
+import { useAppPathname } from "@/hooks/useAppPathname";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useIntersectionObserver } from "@/hooks/useIntersectionObserver";
 import { SearchField } from "@/components/common/SearchField";
@@ -39,6 +41,7 @@ function ShellInner({
   pageSize = 12,
 }: ProductsPageShellProps) {
   const { current, setSearch, isSearching } = useProductFilters();
+  useKeepListingScroll(useAppPathname());
 
   // Local input state is the source of truth while typing; the URL (and the
   // server fetch) only updates after the debounce settles.

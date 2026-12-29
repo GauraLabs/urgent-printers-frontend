@@ -2,8 +2,9 @@
 
 import { Suspense, useEffect, useRef } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { useAppPathname } from "@/hooks/useAppPathname";
 import { buildCategoryChipHref, findCategoryPath, type ChipCategory } from "./categoryChips";
 
 interface CategoryChipBarProps {
@@ -13,7 +14,7 @@ interface CategoryChipBarProps {
 const CATEGORY_PATH_RE = /^\/products\/([^/]+)$/;
 
 function ChipBarInner({ categories }: CategoryChipBarProps) {
-  const pathname = usePathname();
+  const pathname = useAppPathname();
   const searchParams = useSearchParams();
   const activeRef = useRef<HTMLAnchorElement>(null);
 

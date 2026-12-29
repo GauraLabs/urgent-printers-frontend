@@ -12,7 +12,8 @@ import type {
 import { mockProducts } from "@/lib/mock-data";
 import { getDisplayPricePerUnit, minOptionMultiplier, round2, slugify } from "@/lib/utils";
 import { delay } from "./delay";
-import { apiFetch, apiFetchPage, ApiError } from "./client";
+import { apiFetch, apiFetchPage } from "./client";
+import { isGoneError } from "./errorClassification";
 import { getCategories, mapCategoryRefs } from "./categories";
 import { logApiError } from "./logApiError";
 
@@ -441,6 +442,18 @@ export const PRODUCTS_CACHE_TAG = "products";
 export async function getProducts(
   filters: ProductFilters = {}
 ): Promise<PaginatedResponse<Product>> {
+  try {
+    return await getProductsOrThrow(filters);
+  } catch (err) {
+    logApiError("getProducts", err);
+    return { data: [], total: 0, page: 1, pageSize: 12, totalPages: 0 };
+  }
+}
+
+/** For cached pages, where an empty list standing in for a failure would be served to everyone. */
+export async function getProductsOrThrow(
+  filters: ProductFilters = {}
+): Promise<PaginatedResponse<Product>> {
   // REAL API: GET /products
   if (!process.env.NEXT_PUBLIC_API_URL) {
     await delay(500);
@@ -506,35 +519,31 @@ export async function getProducts(
     };
   }
 
-  try {
-    const params = new URLSearchParams();
-    if (filters.categorySlug) params.set("category_slug", filters.categorySlug);
-    if (filters.minPrice !== undefined) params.set("min_price", String(filters.minPrice));
-    if (filters.maxPrice !== undefined) params.set("max_price", String(filters.maxPrice));
-    if (filters.tags?.length) params.set("tags", filters.tags.join(","));
-    // "On Sale" is derived from live pricing (on_sale), not the stored badge.
-    const badge = filters.badge ? parseBadgeParam(filters.badge) : undefined;
-    if (badge === "sale") params.set("on_sale", "true");
-    else if (badge) params.set("badge", badge);
-    const sortBy = filters.sort ? SORT_MAP[filters.sort] : undefined;
-    if (sortBy) params.set("sort_by", sortBy);
-    params.set("page", String(filters.page ?? 1));
-    params.set("page_size", String(filters.pageSize ?? 12));
+  const params = new URLSearchParams();
+  if (filters.categorySlug) params.set("category_slug", filters.categorySlug);
+  if (filters.minPrice !== undefined) params.set("min_price", String(filters.minPrice));
+  if (filters.maxPrice !== undefined) params.set("max_price", String(filters.maxPrice));
+  if (filters.tags?.length) params.set("tags", filters.tags.join(","));
+  // "On Sale" is derived from live pricing (on_sale), not the stored badge.
+  const badge = filters.badge ? parseBadgeParam(filters.badge) : undefined;
+  if (badge === "sale") params.set("on_sale", "true");
+  else if (badge) params.set("badge", badge);
+  const sortBy = filters.sort ? SORT_MAP[filters.sort] : undefined;
+  if (sortBy) params.set("sort_by", sortBy);
+  params.set("page", String(filters.page ?? 1));
+  params.set("page_size", String(filters.pageSize ?? 12));
 
-    const res = await apiFetchPage<BackendProductCard>(`/products?${params}`);
-    return {
-      data: res.data.map(mapCard),
-      total: res.meta.total,
-      page: res.meta.page,
-      pageSize: res.meta.page_size,
-      totalPages: res.meta.total_pages,
-    };
-  } catch (err) {
-    logApiError("getProducts", err);
-    return { data: [], total: 0, page: 1, pageSize: 12, totalPages: 0 };
-  }
+  const res = await apiFetchPage<BackendProductCard>(`/products?${params}`);
+  return {
+    data: res.data.map(mapCard),
+    total: res.meta.total,
+    page: res.meta.page,
+    pageSize: res.meta.page_size,
+    totalPages: res.meta.total_pages,
+  };
 }
 
+/** null means the API said the product does not exist; any other failure throws, so it is never cached as a 404. */
 export async function getProductBySlug(slug: string): Promise<Product | null> {
   // REAL API: GET /products/{slug}
   if (!process.env.NEXT_PUBLIC_API_URL) {
@@ -545,8 +554,9 @@ export async function getProductBySlug(slug: string): Promise<Product | null> {
     const data = await apiFetch<BackendProductDetail>(`/products/${slug}`);
     return mapDetail(data);
   } catch (err) {
+    if (isGoneError(err)) return null;
     logApiError(`getProductBySlug(${slug})`, err);
-    return null;
+    throw err;
   }
 }
 
@@ -565,7 +575,7 @@ export async function lookupProductBySlug(slug: string): Promise<ProductLookup> 
   try {
     return { status: "ok", product: mapDetail(await apiFetch<BackendProductDetail>(`/products/${slug}`)) };
   } catch (err) {
-    if (err instanceof ApiError && (err.status === 404 || err.status === 410)) return { status: "gone" };
+    if (isGoneError(err)) return { status: "gone" };
     return { status: "error" };
   }
 }

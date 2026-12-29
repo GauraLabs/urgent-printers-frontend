@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getProductBySlug } from "@/lib/api";
+import { lookupProductBySlug } from "@/lib/api";
 import type { OrderItem } from "@/types";
 
 /**
@@ -25,8 +25,8 @@ export function useOrderItemCategorySlugs(
 
     Promise.all(
       uniqueSlugs.map(async (slug) => {
-        const product = await getProductBySlug(slug);
-        return [slug, product?.categorySlug ?? null] as const;
+        const lookup = await lookupProductBySlug(slug);
+        return [slug, lookup.status === "ok" ? lookup.product.categorySlug : null] as const;
       })
     ).then((entries) => {
       if (!cancelled) setCategorySlugs(Object.fromEntries(entries));

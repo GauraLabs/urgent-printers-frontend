@@ -1,8 +1,9 @@
 "use client";
 
-import { useRouter, useSearchParams, usePathname } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback } from "react";
 import { ROUTES } from "@/lib/constants/routes";
+import { useAppPathname } from "@/hooks/useAppPathname";
 import type { ProductBadgeFilter } from "@/types";
 
 export type SortOption = "popular" | "rating" | "price-asc" | "price-desc" | "newest";
@@ -26,7 +27,7 @@ const CATEGORY_PATH_RE = /^\/products\/([^/]+)$/;
 
 export function useProductFilters() {
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = useAppPathname();
   const searchParams = useSearchParams();
 
   const pathCategorySlug = pathname.match(CATEGORY_PATH_RE)?.[1];
