@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import {
   Sheet,
@@ -12,6 +11,8 @@ import {
 import { buttonVariants } from "@/components/ui/button";
 import { FilterControls } from "./FilterControls";
 import { useProductFilters } from "./useProductFilters";
+import { useFiltersDrawerState } from "./listingHandoff";
+import { useAppPathname } from "@/hooks/useAppPathname";
 import { cn } from "@/lib/utils";
 import type { Category } from "@/types";
 
@@ -22,7 +23,7 @@ interface FiltersDrawerProps {
 }
 
 export function FiltersDrawer({ categories, showCategoryFilter, disabled }: FiltersDrawerProps) {
-  const [open, setOpen] = useState(false);
+  const { open, setOpen, bodyRef, onBodyScroll } = useFiltersDrawerState(useAppPathname());
   const { activeCount, clearAll } = useProductFilters();
 
   if (disabled) {
@@ -61,7 +62,7 @@ export function FiltersDrawer({ categories, showCategoryFilter, disabled }: Filt
         <SheetHeader className="shrink-0 pb-4 border-b border-border">
           <SheetTitle className="font-heading text-base">Filter Products</SheetTitle>
         </SheetHeader>
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain py-4 px-4">
+        <div ref={bodyRef} onScroll={onBodyScroll} className="flex-1 min-h-0 overflow-y-auto overscroll-contain py-4 px-4">
           <FilterControls
             categories={categories}
             showCategoryFilter={showCategoryFilter}

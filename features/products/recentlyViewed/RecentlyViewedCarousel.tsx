@@ -6,7 +6,7 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import { SafeImage } from "@/components/common/SafeImage";
 import { useMounted } from "@/hooks/useMounted";
-import { getProductBySlug } from "@/lib/api";
+import { lookupProductBySlug } from "@/lib/api";
 import { ProductPrice } from "@/components/common/ProductPrice";
 import { cn } from "@/lib/utils";
 import type { Product } from "@/types";
@@ -48,18 +48,17 @@ export function RecentlyViewedCarousel({ currentProductId }: RecentlyViewedCarou
       const results = await Promise.all(
         otherItems.map(async (item) => ({
           item,
-          product: await getProductBySlug(item.productSlug),
+          lookup: await lookupProductBySlug(item.productSlug),
         }))
       );
       if (cancelled) return;
 
-      // A null result means the product 404'd (deleted, unpublished, etc.) —
-      // drop it from this render and prune it from the persisted list so we
-      // stop re-attempting the dead lookup on every future view.
-      const missingIds = results.filter((r) => r.product === null).map((r) => r.item.productId);
+      // Only a confirmed 404/410 (deleted, unpublished) is pruned from the persisted
+      // list; a failed lookup just skips the card this time.
+      const missingIds = results.filter((r) => r.lookup.status === "gone").map((r) => r.item.productId);
       if (missingIds.length > 0) pruneMissing(missingIds);
 
-      setProducts(results.map((r) => r.product).filter((p): p is Product => p !== null));
+      setProducts(results.flatMap((r) => (r.lookup.status === "ok" ? [r.lookup.product] : [])));
     })();
 
     return () => {

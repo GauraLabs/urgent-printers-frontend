@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { buildSecurityHeaders, RESET_PASSWORD_HEADERS } from "./lib/security/headers";
+import { categoryListingRedirects, categoryListingRewrites } from "./lib/categoryListingRoutes";
 
 function cdnRemotePattern(): { protocol: "https" | "http"; hostname: string; pathname: string } | null {
   const cdnUrl = process.env.NEXT_PUBLIC_CDN_URL;
@@ -27,6 +28,12 @@ const nextConfig: NextConfig = {
       },
       { source: "/auth/reset-password", headers: RESET_PASSWORD_HEADERS },
     ];
+  },
+  async redirects() {
+    return categoryListingRedirects();
+  },
+  async rewrites() {
+    return { beforeFiles: categoryListingRewrites(), afterFiles: [], fallback: [] };
   },
   allowedDevOrigins: ['192.168.20.120'],
   // Pin explicitly: the orchestrator root (../) has its own package.json/package-lock.json

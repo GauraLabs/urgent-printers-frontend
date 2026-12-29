@@ -16,7 +16,7 @@ const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn(), success:
 const degraded = vi.hoisted(() => ({ reportFailure: vi.fn(), reportRecovery: vi.fn() }));
 const route = vi.hoisted(() => ({ orderId: "10" }));
 
-vi.mock("@/lib/api", () => ({ ...api, isPriceChangedError: () => false, isQuantityLimitError: () => false, isCodUnavailableError: () => false, getCart: vi.fn(), getSiteStatus: vi.fn(), getOrderById: vi.fn(), getProductBySlug: vi.fn().mockResolvedValue(null), cancelOrder: vi.fn(), downloadReceipt: vi.fn() }));
+vi.mock("@/lib/api", () => ({ ...api, isPriceChangedError: () => false, isQuantityLimitError: () => false, isCodUnavailableError: () => false, getCart: vi.fn(), getSiteStatus: vi.fn(), getOrderById: vi.fn(), lookupProductBySlug: vi.fn().mockResolvedValue({ status: "gone" }), cancelOrder: vi.fn(), downloadReceipt: vi.fn() }));
 vi.mock("@/lib/api/coupons", async (orig) => ({ ...(await orig<typeof import("@/lib/api/coupons")>()), validateCoupon: api.validateCoupon }));
 vi.mock("next/navigation", () => ({ useRouter: () => nav, useParams: () => ({ orderId: route.orderId, id: route.orderId }) }));
 vi.mock("sonner", () => ({ toast }));

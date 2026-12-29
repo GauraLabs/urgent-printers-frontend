@@ -7,7 +7,7 @@ const api = vi.hoisted(() => ({
   getProductBySlug: vi.fn(),
   getCategories: vi.fn(),
   getCategoryBySlug: vi.fn(),
-  getProducts: vi.fn(),
+  getProductsOrThrow: vi.fn(),
 }));
 vi.mock("@/lib/api", () => api);
 vi.mock("next/navigation", () => ({
@@ -99,45 +99,23 @@ describe("PDP route", () => {
   });
 });
 
-interface FoundElement {
-  type: unknown;
-  props: unknown;
-}
-
-function findElement(node: unknown, name: string): FoundElement {
-  const stack: unknown[] = [node];
-  while (stack.length > 0) {
-    const cur = stack.pop();
-    if (Array.isArray(cur)) stack.push(...cur);
-    else if (cur && typeof cur === "object" && "props" in cur && "type" in cur) {
-      const el = cur as FoundElement;
-      if (typeof el.type === "function" && el.type.name === name) return el;
-      stack.push((el.props as { children?: unknown }).children);
-    }
-  }
-  throw new Error(`${name} not found`);
-}
-
 describe("category route", () => {
   beforeEach(() => vi.clearAllMocks());
   async function run(sp: Record<string, string> = {}) {
-    const { default: Page } = await import("@/app/products/[categorySlug]/page");
-    return Page({ params: Promise.resolve({ categorySlug: "c" }), searchParams: Promise.resolve(sp) });
+    const { renderCategoryListing } = await import("@/features/categories/CategoryListingPage");
+    return renderCategoryListing("c", sp);
   }
   it("404s an inactive category", async () => {
     api.getCategoryBySlug.mockResolvedValue(cat("c", { isActive: false }));
     api.getCategories.mockResolvedValue([]);
     await expect(run()).rejects.toThrow("NEXT_NOT_FOUND");
-    expect(api.getProducts).not.toHaveBeenCalled();
+    expect(api.getProductsOrThrow).not.toHaveBeenCalled();
   });
   it("clamps a NaN page param to 1", async () => {
     api.getCategoryBySlug.mockResolvedValue(cat("c"));
     api.getCategories.mockResolvedValue([cat("c")]);
-    api.getProducts.mockResolvedValue({ data: [], total: 0 });
-    const tree = await run({ page: "abc" });
-    // The product fetch lives in a child under Suspense (so the status checks above stay outside it); render it.
-    const listing = findElement(tree, "CategoryListing");
-    await (listing.type as (props: unknown) => Promise<unknown>)(listing.props);
-    expect(api.getProducts).toHaveBeenCalledWith(expect.objectContaining({ page: 1 }));
+    api.getProductsOrThrow.mockResolvedValue({ data: [], total: 0 });
+    await run({ page: "abc" });
+    expect(api.getProductsOrThrow).toHaveBeenCalledWith(expect.objectContaining({ page: 1 }));
   });
 });
