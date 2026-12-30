@@ -129,7 +129,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
                 {product.name}
               </h1>
               <MobilePriceLine />
-              <div className={`flex items-center gap-3 mb-4 max-md:mb-2${product.reviewCount === 0 ? " max-md:hidden" : ""}`}>
+              <div className={`flex items-center gap-3 mb-4 max-md:mb-2${product.reviewCount === 0 ? " max-md:hidden md:flex-col md:items-start md:gap-1" : ""}`}>
                 {product.reviewCount > 0 ? (
                   <StarRating
                     rating={product.averageRating}

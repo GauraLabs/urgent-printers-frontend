@@ -31,6 +31,7 @@ import { RefundNotice } from "@/features/account/RefundNotice";
 import { cancelledOutcome } from "@/features/account/orderOutcome";
 import { toast } from "sonner";
 import type { Order } from "@/types";
+import { PersonalisationDetails } from "@/features/cart/PersonalisationDetails";
 
 const CANCELLABLE = new Set(["placed", "confirmed"]);
 
@@ -414,9 +415,7 @@ export default function OrderDetailPage() {
                     {item.artworkStatus && item.artworkStatus !== "none" && (
                       <ArtworkStatusChip status={item.artworkStatus} />
                     )}
-                    {item.templateData && Object.keys(item.templateData).length > 0 && (
-                      <p>Personalised print</p>
-                    )}
+                    <PersonalisationDetails data={item.templateData} productSlug={item.productSlug} />
                   </div>
                 </div>
                 <div className="text-right shrink-0 flex flex-col items-end gap-1.5">

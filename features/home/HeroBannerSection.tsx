@@ -61,7 +61,7 @@ export function HeroBannerSection({ banners }: HeroBannerSectionProps) {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setInteracting(false);
       }}
     >
-      <h1 className="sr-only">Urgent Printers — Wedding Cards, Invitations &amp; Celebration Printing</h1>
+      <h1 className="sr-only">Urgent Printers — Personalised Wedding Gift Tags, Stickers &amp; Envelopes</h1>
       {/* Native scrolling has identical geometry before and after hydration.
           No loop cloning, width measurement, or JS-dependent initial position. */}
       <div

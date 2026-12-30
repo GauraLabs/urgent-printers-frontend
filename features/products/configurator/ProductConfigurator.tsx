@@ -1,7 +1,7 @@
 "use client";
 
 import { trimTemplateData } from "@/lib/templateFields";
-import { useState, forwardRef, useEffect } from "react";
+import { useState, forwardRef, useEffect, type ReactNode } from "react";
 import { ShoppingBag, CheckCircle2, Info } from "lucide-react";
 import { motion, AnimatePresence, usePresence, useAnimationControls } from "motion/react";
 import { toast } from "sonner";
@@ -17,7 +17,7 @@ import { SelectableCard } from "@/components/ui/selectable-card";
 import { isRedundantDescription, isSingleChoice, prettySize } from "./optionText";
 import { useCartStore } from "@/features/cart/store";
 import { makeCartItemId } from "@/features/cart/cartItemId";
-import { formatPrice, formatPricePerUnit, cn } from "@/lib/utils";
+import { formatPrice, formatPricePerUnit, pluralize, cn } from "@/lib/utils";
 import {
   clampQuantity, effectiveBounds, formatQty, nextTierNudge, normalizeUnitLabel, perPieceSuffix,
   priceForQuantity, tierGuideEntries,
@@ -27,11 +27,16 @@ import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import Link from "next/link";
 import type { Product, SidesOption, TurnaroundOption, CartItemConfig } from "@/types";
 
+const TEMPLATE_ERROR_TOAST = "template-required";
+const TOAST_CLEAR_OF_DRAWER_QUERY = "(min-width: 1024px)";
+
 interface ProductConfiguratorProps {
   product: Product;
   artworkFileKey?: string;
   artworkFileName?: string;
   templateData?: Record<string, string>;
+  /** Personalisation fields, rendered after the options so they come before the Add to Cart button. */
+  personalisation?: ReactNode;
   onBlockedByTemplate?: () => void;
   /** Landing configuration from feed-link query params (already validated). */
   preselection?: Preselection;
@@ -72,7 +77,7 @@ function OptionButton({
             {label}
           </span>
           {isDefault && (
-            <span className="shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary uppercase tracking-wide max-md:absolute max-md:top-0 max-md:right-0 max-md:rounded-none max-md:rounded-bl-lg max-md:rounded-tr-xl max-md:text-[8px] max-md:py-0.5">
+            <span className="shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-primary/10 text-foreground uppercase tracking-wide max-md:absolute max-md:top-0 max-md:right-0 max-md:rounded-none max-md:rounded-bl-lg max-md:rounded-tr-xl max-md:text-[8px] max-md:py-0.5">
               Popular
             </span>
           )}
@@ -183,7 +188,7 @@ function SectionLabel({ children, action }: { children: React.ReactNode; action?
 
 // Exposed via ref so StickyAddToCart can observe the button
 export const ProductConfigurator = forwardRef<HTMLButtonElement, ProductConfiguratorProps>(
-  function ProductConfigurator({ product, artworkFileKey, artworkFileName, templateData, onBlockedByTemplate, preselection, onStateChange }, ref) {
+  function ProductConfigurator({ product, artworkFileKey, artworkFileName, templateData, personalisation, onBlockedByTemplate, preselection, onStateChange }, ref) {
     const { pricingTiers, turnaroundOptions, printSpec } = product;
     const bounds = effectiveBounds(product);
     const unitLabel = normalizeUnitLabel(product.unitLabel);
@@ -215,6 +220,7 @@ export const ProductConfigurator = forwardRef<HTMLButtonElement, ProductConfigur
     // separate from `isInCart`, which drives the persistent "Update Cart"
     // relabel below and must keep working unchanged.
     const addPulseControls = useAnimationControls();
+    const [announcement, setAnnouncement] = useState("");
 
     const addItem    = useCartStore((s) => s.addItem);
     const cartItems  = useCartStore((s) => s.items);
@@ -308,6 +314,7 @@ export const ProductConfigurator = forwardRef<HTMLButtonElement, ProductConfigur
         );
         if (missing.length > 0) {
           toast.error("Please fill in your print details", {
+            id: TEMPLATE_ERROR_TOAST,
             description: missing.map((f) => f.label).join(", "),
           });
           onBlockedByTemplate?.();
@@ -352,9 +359,17 @@ export const ProductConfigurator = forwardRef<HTMLButtonElement, ProductConfigur
         pricing?.mrpPerUnit
       );
 
-      toast.success(`${product.name} added to cart`, {
-        description: `${quantityLabel} · ${formatPrice(totalPrice)}`,
-      });
+      // Adding opens the cart drawer. Where a toast would cover its "View Full Cart" button the drawer is the
+      // visible confirmation and only the announcement below is made.
+      toast.dismiss(TEMPLATE_ERROR_TOAST);
+      if (window.matchMedia?.(TOAST_CLEAR_OF_DRAWER_QUERY).matches) {
+        toast.success(`${product.name} added to cart`, {
+          description: `${quantityLabel} · ${formatPrice(totalPrice)}`,
+        });
+      } else {
+        const message = `${product.name} added to cart. ${quantityLabel}, ${formatPrice(totalPrice)}.`;
+        setAnnouncement((previous) => (previous === message ? `${message}\u00a0` : message));
+      }
 
       // Transient confirmation pulse — layered on top of the toast and the
       // persistent isInCart relabel, not a replacement for either.
@@ -370,6 +385,9 @@ export const ProductConfigurator = forwardRef<HTMLButtonElement, ProductConfigur
       <div className="flex flex-col gap-6 max-md:gap-4">
         {/* Mobile reads: options > quantity + rate chips > total > Add to Cart > trust strip > delivery check.
             DOM order stays the desktop order; max-md:order-* rearranges it only below md. */}
+        {/* Mounted before any click, with aria-live, so the open drawer's modality doesn't hide it. */}
+        <p role="status" aria-live="polite" data-testid="cart-announcement" className="sr-only">{announcement}</p>
+
         <div className="max-md:order-[12]">
           <DeliveryCheck turnaroundDays={selectedTurnaround?.businessDays} />
         </div>
@@ -522,7 +540,7 @@ export const ProductConfigurator = forwardRef<HTMLButtonElement, ProductConfigur
                       <p className={cn("text-sm font-medium transition-colors duration-200", selectedTurnaround?.id === opt.id && "text-primary")}>
                         {opt.label}
                       </p>
-                      <p className="text-[11px] text-muted-foreground">{opt.businessDays} business days</p>
+                      <p className="text-[11px] text-muted-foreground">{pluralize(opt.businessDays, "business day")}</p>
                     </div>
                     <span className={cn(
                       "text-xs font-semibold px-2 py-0.5 rounded-full",
@@ -546,6 +564,8 @@ export const ProductConfigurator = forwardRef<HTMLButtonElement, ProductConfigur
             </div>
           </div>
         )}
+
+        {personalisation && <div className="max-md:order-5">{personalisation}</div>}
 
         {/* Quantity — free entry within the product's allowed range */}
         <div className="max-md:order-6">
@@ -611,7 +631,7 @@ export const ProductConfigurator = forwardRef<HTMLButtonElement, ProductConfigur
           )}
           <p className="text-[11px] text-muted-foreground mt-2 flex items-center gap-1">
             <Info size={11} />
-            GST and shipping calculated at checkout
+            Price includes GST. Shipping calculated at checkout.
           </p>
         </div>
 

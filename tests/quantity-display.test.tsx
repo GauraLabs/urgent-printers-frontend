@@ -19,7 +19,7 @@ import {
 import type { BackendCartItem } from "@/lib/api/cart";
 import type { CartItem, Product } from "@/types";
 
-vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }) }));
+vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }) }));
 
 describe("mappers: quantity fields", () => {
   it("card: maps listing figures and effective limits", () => {

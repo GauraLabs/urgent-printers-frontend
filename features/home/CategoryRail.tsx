@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/common/EmptyState";
 import { SafeImage } from "@/components/common/SafeImage";
 import { SectionHeading } from "@/components/common/SectionHeading";
 import { ROUTES } from "@/lib/constants/routes";
-import { cn } from "@/lib/utils";
+import { cn, pluralize } from "@/lib/utils";
 import { CategoryTile } from "@/features/navigation/CategoryTile";
 import { getRealCategoryCardImage, getRealCategoryImage } from "@/features/navigation/categoryImage";
 import { useScrollRail } from "./useScrollRail";
@@ -60,7 +60,7 @@ export function CategoryRail({ categories }: CategoryRailProps) {
               id="category-rail-heading"
               eyebrow="Explore"
               title="All Categories"
-              description="Swipe through everything we make, from invitations to event essentials"
+              description="Swipe through everything we make, from gift tags to welcome boards"
               align="left"
             />
           </div>
@@ -116,8 +116,8 @@ export function CategoryRail({ categories }: CategoryRailProps) {
                     {cat.description}
                   </p>
                 )}
-                <span className="font-sans text-[11px] opacity-50 mt-1">
-                  {cat.productCount} products
+                <span className="font-sans text-[11px] opacity-70 mt-1">
+                  {pluralize(cat.productCount, "product")}
                 </span>
               </div>
 

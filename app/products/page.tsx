@@ -34,7 +34,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
       robots,
       title: "All Products",
       description:
-        "Browse wedding cards and invitations, shagun envelopes, wedding essentials, welcome boards, and birthday and anniversary printing. Delivered across India.",
+        "Browse personalised wedding gift tags, stickers, petal cones, shagun envelopes and welcome boards. Delivered across India.",
     };
   }
   return {
@@ -101,7 +101,7 @@ async function ProductsContent({ params }: { params: Awaited<PageProps["searchPa
           <p className="text-muted-foreground text-sm mt-1 max-md:hidden">
             {isSearching
               ? `${total} product${total !== 1 ? "s" : ""} found`
-              : "Wedding cards, envelopes and celebration essentials — delivered across India"}
+              : "Gift tags, stickers, petal cones, envelopes and welcome boards — delivered across India"}
           </p>
         </div>
       </div>
