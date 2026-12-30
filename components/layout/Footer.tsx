@@ -4,7 +4,8 @@ import { Logo } from "@/components/common/Logo";
 import { InstagramIcon, FacebookIcon } from "@/components/common/SocialIcons";
 import { FooterLinkGroup } from "./FooterLinkGroup";
 import { Separator } from "@/components/ui/separator";
-import { getNavLinks } from "@/lib/api";
+import { getCategories, getNavLinks } from "@/lib/api";
+import { buildCategoryTree } from "@/features/navigation/buildCategoryTree";
 import { ROUTES } from "@/lib/constants/routes";
 import { CONTACT_PHONE_DISPLAY, CONTACT_PHONE_HREF, INSTAGRAM_URL } from "@/lib/seo/site";
 
@@ -32,8 +33,13 @@ const SUPPORT_LINKS = [
 ];
 
 export async function Footer() {
-  const fetchedLinks = await getNavLinks("footer");
-  const productLinks = fetchedLinks.length > 0 ? fetchedLinks : FALLBACK_NAV_LINKS;
+  // Same getCategories() call as the Header, so Next's fetch memoisation makes this no extra request.
+  const [fetchedLinks, categories] = await Promise.all([getNavLinks("footer"), getCategories()]);
+  const categoryLinks = buildCategoryTree(categories).map((c) => ({ label: c.name, href: ROUTES.category(c.slug) }));
+  const productLinks =
+    fetchedLinks.length > 0 ? fetchedLinks
+    : categoryLinks.length > 0 ? [{ label: "All Products", href: ROUTES.products }, ...categoryLinks]
+    : FALLBACK_NAV_LINKS;
 
   return (
     <footer className="relative mt-auto overflow-hidden border-t border-border bg-secondary/30">
@@ -47,7 +53,7 @@ export async function Footer() {
               <Logo style={{ height: 26 }} />
             </Link>
             <p className="text-sm text-muted-foreground leading-relaxed mb-4">
-              Wedding cards, invitations and celebration stationery, delivered across India. Quality that speaks before you do.
+              Personalised wedding gift tags, stickers, petal cones, shagun envelopes and welcome boards, delivered across India. Quality that speaks before you do.
             </p>
             <ul className="space-y-2 text-sm text-muted-foreground">
               <li className="flex items-center gap-2">

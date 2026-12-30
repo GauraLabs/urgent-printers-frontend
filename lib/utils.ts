@@ -161,6 +161,11 @@ export function getDisplayDiscount(product: FromPriceInput): DisplayDiscount | n
   return getFromPrice(product).discount;
 }
 
+/** "1 product", "2 products". */
+export function pluralize(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
 export function formatPrice(amount: number, currency = "INR"): string {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",

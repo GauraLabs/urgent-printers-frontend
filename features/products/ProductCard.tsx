@@ -196,13 +196,15 @@ export function ProductCard({ product, className, sizes = DEFAULT_SIZES }: Produ
           {product.shortDescription}
         </p>
 
-        <StarRating
-          rating={product.averageRating}
-          reviewCount={product.reviewCount}
-          size="sm"
-          showCount
-          className={cn("justify-center mt-0.5 max-md:justify-start", product.reviewCount === 0 && "max-md:hidden")}
-        />
+        {product.reviewCount > 0 && (
+          <StarRating
+            rating={product.averageRating}
+            reviewCount={product.reviewCount}
+            size="sm"
+            showCount
+            className="justify-center mt-0.5 max-md:justify-start"
+          />
+        )}
 
         <div className="mt-auto pt-2.5 max-md:pt-1 flex flex-col items-center max-md:items-start gap-2.5">
           <ProductPrice variant="card" prefix="From" unitLabel="per unit" product={product} />
@@ -212,7 +214,7 @@ export function ProductCard({ product, className, sizes = DEFAULT_SIZES }: Produ
             {product.inStock === false ? (
               <span
                 aria-disabled="true"
-                className="relative z-10 inline-flex shrink-0 items-center rounded-full px-5 py-2.5 text-xs font-semibold bg-muted text-muted-foreground cursor-not-allowed"
+                className="relative z-10 inline-flex shrink-0 items-center rounded-full px-3.5 py-2.5 text-xs font-semibold bg-muted text-muted-foreground cursor-not-allowed"
               >
                 Out of stock
               </span>
