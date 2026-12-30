@@ -4,7 +4,7 @@ import userEvent, { type UserEvent } from "@testing-library/user-event";
 
 vi.hoisted(() => { process.env.NEXT_PUBLIC_API_URL = "http://api.test"; });
 
-const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }));
+const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), dismiss: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 
 const nav = vi.hoisted(() => ({ replace: vi.fn(), search: "" }));

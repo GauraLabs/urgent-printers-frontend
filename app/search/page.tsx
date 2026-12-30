@@ -24,7 +24,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
     robots: { index: false, follow: true },
     description: q
       ? `Find wedding and celebration products matching "${q}" — cards, envelopes, welcome boards, and more.`
-      : "Search wedding cards, shagun envelopes, welcome boards and more.",
+      : "Search gift tags, stickers, petal cones, shagun envelopes, welcome boards and more.",
   };
 }
 

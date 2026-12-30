@@ -7,14 +7,16 @@ import { fieldMaxLength } from "@/lib/templateFields";
 
 interface TemplateFormProps {
   fields: TemplateField[];
+  /** What was already typed, so a remount shows the same values that will be added to the cart. */
+  initialValues?: Record<string, string>;
   onChange: (data: Record<string, string>) => void;
   showErrors?: boolean;  // set true externally to force-show all required-field errors
 }
 
-export function TemplateForm({ fields, onChange, showErrors = false }: TemplateFormProps) {
+export function TemplateForm({ fields, initialValues, onChange, showErrors = false }: TemplateFormProps) {
   const formId = useId();
   const [values, setValues] = useState<Record<string, string>>(
-    () => Object.fromEntries(fields.map((f) => [f.id, ""]))
+    () => Object.fromEntries(fields.map((f) => [f.id, initialValues?.[f.id] ?? ""]))
   );
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const pastedRef = useRef<string | null>(null);

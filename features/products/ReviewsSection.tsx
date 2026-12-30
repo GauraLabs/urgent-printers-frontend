@@ -2,6 +2,7 @@ import { BadgeCheck } from "lucide-react";
 import { StarRating } from "@/components/common/StarRating";
 import { getReviewsByProduct } from "@/lib/api";
 import { NoReviewsState } from "./NoReviewsState";
+import { pluralize } from "@/lib/utils";
 
 interface ReviewsSectionProps {
   productSlug: string;
@@ -20,7 +21,7 @@ export async function ReviewsSection({ productSlug, averageRating, reviewCount }
           <div className="text-center shrink-0">
             <p className="font-heading font-bold text-5xl leading-none">{averageRating.toFixed(1)}</p>
             <StarRating rating={averageRating} size="sm" className="justify-center mt-2" />
-            <p className="text-xs text-muted-foreground mt-1">{reviewCount} reviews</p>
+            <p className="text-xs text-muted-foreground mt-1">{pluralize(reviewCount, "review")}</p>
           </div>
           <div className="flex-1 space-y-1.5">
             {[5, 4, 3, 2, 1].map((star) => {

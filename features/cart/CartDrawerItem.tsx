@@ -8,6 +8,7 @@ import { PriceDisplay } from "@/components/common/PriceDisplay";
 import { cartItemDiscount, cartLinePrice } from "./savings";
 import { LineRateStatus } from "./LineRateStatus";
 import { LineStockNotice } from "./LineStockNotice";
+import { PersonalisationDetails } from "./PersonalisationDetails";
 import type { LineStockState } from "./stock";
 import { QuantityInput } from "@/components/common/QuantityInput";
 import { formatPrice, slugify } from "@/lib/utils";
@@ -80,6 +81,8 @@ export function CartDrawerItem({ item, stock }: CartDrawerItemProps) {
             : ""}
           {item.config.turnaroundLabel.split(" ")[0]}
         </p>
+
+        <PersonalisationDetails data={item.config.templateData} productSlug={item.product.slug} className="mt-1" />
 
         <LineRateStatus cartItemId={item.cartItemId} compact />
         <LineStockNotice state={stock} unitLabel={item.config.unitLabel} compact />

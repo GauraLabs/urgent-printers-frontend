@@ -69,7 +69,12 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
   // Called by ProductConfigurator when required template fields are missing
   const handleBlockedByTemplate = useCallback(() => {
     setShowTemplateErrors(true);
-    templateSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    const section = templateSectionRef.current;
+    const empty = Array.from(
+      section?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[aria-required="true"]') ?? []
+    ).find((field) => !field.value.trim());
+    empty?.focus({ preventScroll: true });
+    (empty ?? section)?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, []);
 
   const showArtwork =
@@ -89,20 +94,20 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
         templateData={Object.keys(templateData).length > 0 ? templateData : undefined}
         onBlockedByTemplate={handleBlockedByTemplate}
         onStateChange={setConfiguratorState}
+        personalisation={showTemplate && product.templateFields.length > 0 ? (
+          <div ref={templateSectionRef}>
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">
+              Personalise Your Print
+            </p>
+            <TemplateForm
+              fields={product.templateFields}
+              initialValues={templateData}
+              onChange={setTemplateData}
+              showErrors={showTemplateErrors}
+            />
+          </div>
+        ) : undefined}
       />
-
-      {showTemplate && product.templateFields.length > 0 && (
-        <div ref={templateSectionRef} className="mt-8 pt-6 max-md:mt-5 max-md:pt-4 border-t border-border">
-          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">
-            Personalise Your Print
-          </p>
-          <TemplateForm
-            fields={product.templateFields}
-            onChange={setTemplateData}
-            showErrors={showTemplateErrors}
-          />
-        </div>
-      )}
 
       {showArtwork && (
         <div className="mt-8 pt-6 max-md:mt-5 max-md:pt-4 border-t border-border">

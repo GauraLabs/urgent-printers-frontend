@@ -43,12 +43,12 @@ const BADGE_RAIL_SIZE = 10;
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
-  title: "Urgent Printers — Wedding Cards, Invitations & Celebration Printing",
+  title: "Urgent Printers — Personalised Wedding Gift Tags, Stickers & Envelopes",
   description:
-    "Wedding cards and invitations, shagun envelopes, wedding essentials, welcome boards, and birthday and anniversary printing. Premium quality, delivered across India.",
+    "Personalised wedding gift tags, stickers, petal cones, shagun envelopes and welcome boards. Printed to order and delivered across India.",
   openGraph: {
-    title: "Urgent Printers — Wedding Cards, Invitations & Celebration Printing",
-    description: "Premium wedding cards, shagun envelopes and celebration stationery, delivered across India.",
+    title: "Urgent Printers — Personalised Wedding Gift Tags, Stickers & Envelopes",
+    description: "Personalised wedding gift tags, stickers, petal cones, shagun envelopes and welcome boards. Printed to order and delivered across India.",
   },
 };
 

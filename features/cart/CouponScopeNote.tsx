@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { AppliedCoupon, CartItem, CouponScope } from "@/types";
 import { formatPrice } from "@/lib/utils";
 import { isLineEligible, type CouponScopeData } from "./savings";
+import { pluralize } from "@/lib/utils";
 
 interface CouponScopeNoteProps {
   items: CartItem[];
@@ -23,7 +24,7 @@ export function CouponScopeNote({ items, eligibleItemIds, eligibleLineIndexes, s
   return (
     <div className="text-[11px] text-muted-foreground">
       <p>
-        Applied to {eligible.length} of {items.length} items{" "}
+        Applied to {eligible.length} of {pluralize(items.length, "item")}{" "}
         <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="font-medium text-primary underline underline-offset-2">
           {open ? "Hide" : "Which items?"}
         </button>

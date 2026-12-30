@@ -5,7 +5,7 @@ import { TrustBadgeItem } from "@/components/common/TrustBadgeItem";
 // (lib/mock-data/homepage.ts) — kept in sync so the claim doesn't diverge
 // between pages.
 const PRODUCT_TRUST_BADGES = [
-  { icon: Zap, title: "Fast Turnaround", description: "Pick your delivery speed below" },
+  { icon: Zap, title: "Fast Turnaround", description: "Choose your delivery speed" },
   { icon: ShieldCheck, title: "Quality Guarantee", description: "Not happy? We reprint or refund" },
   { icon: Lock, title: "Secure Payment", description: "Razorpay-protected checkout" },
   { icon: Truck, title: "Free Delivery Over ₹999", description: "Pan-India delivery, no code needed" },
