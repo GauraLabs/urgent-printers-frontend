@@ -204,7 +204,7 @@ export function buildOrganizationJsonLd(siteUrl: string = SITE_URL): Record<stri
     url: siteUrl,
     logo: absoluteUrl("/logo.png", siteUrl),
     description:
-      "Online printing for weddings and celebrations in India — wedding cards and invitations, shagun envelopes, wedding essentials, welcome boards, and birthday and anniversary printing.",
+      "Online printing for weddings and celebrations in India — personalised gift tags, stickers, petal cones, shagun envelopes and welcome boards.",
     address: {
       "@type": "PostalAddress",
       streetAddress: "Kotwali Rd, opposite Punjab National Bank, Tilak Dwar",

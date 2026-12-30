@@ -45,7 +45,7 @@ export function buildLlmsTxt(categories: Category[], siteUrl: string = SITE_URL)
   const lines: string[] = [
     `# ${SITE_NAME}`,
     "",
-    "> Online printing store for weddings and celebrations in India: wedding cards and invitations, shagun envelopes, wedding essentials, welcome boards, and birthday and anniversary printing. Orders are customised online, printed to order, and delivered across India. All prices are in INR.",
+    "> Online printing store for weddings and celebrations in India: personalised gift tags, stickers, petal cones, shagun envelopes and welcome boards. Orders are customised online, printed to order, and delivered across India. All prices are in INR.",
     "",
     "## Shop",
     "",

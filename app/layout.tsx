@@ -29,8 +29,8 @@ import "./globals.css";
 const dmSans = DM_Sans({ subsets: ["latin"], variable: "--font-dm-sans", display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "Urgent Printers — Wedding Cards, Invitations & Celebration Printing", template: "%s | Urgent Printers" },
-  description: "Wedding cards and invitations, shagun envelopes, wedding essentials, welcome boards, and birthday and anniversary printing. Premium quality, delivered across India.",
+  title: { default: "Urgent Printers — Personalised Wedding Gift Tags, Stickers & Envelopes", template: "%s | Urgent Printers" },
+  description: "Personalised wedding gift tags, stickers, petal cones, shagun envelopes and welcome boards. Printed to order and delivered across India.",
   metadataBase: new URL(SITE_URL),
   openGraph: { siteName: "Urgent Printers", type: "website", locale: "en_IN" },
   twitter: { card: "summary_large_image" },
