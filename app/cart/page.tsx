@@ -21,6 +21,8 @@ import { formatPrice, slugify, cn, embeddedGst } from "@/lib/utils";
 import type { CartItem } from "@/types";
 import { LineRateStatus } from "@/features/cart/LineRateStatus";
 import { LineStockNotice } from "@/features/cart/LineStockNotice";
+import { PersonalisationDetails } from "@/features/cart/PersonalisationDetails";
+import { personalisationEntries } from "@/lib/templateFields";
 import { refreshCartStock } from "@/features/cart/stockRefresh";
 import { hasStockIssues, STOCK_BLOCK_REASON, useCartStockStates } from "@/features/cart/stock";
 import { QuantityInput } from "@/components/common/QuantityInput";
@@ -219,7 +221,7 @@ export default function CartPage() {
                       )}
                       <p className="text-primary font-medium">{item.config.turnaroundLabel}</p>
                     </div>
-
+                    <PersonalisationDetails data={item.config.templateData} productSlug={item.product.slug} className="mt-1.5" />
                   </div>
 
                   {/* Qty + price: full card width under the image below sm, in the details column from sm */}
@@ -251,6 +253,12 @@ export default function CartPage() {
               ))}
             </div>
           </div>
+
+          {items.some((i) => personalisationEntries(i.config.templateData).length > 0) && (
+            <p className="mt-3 text-xs text-muted-foreground">
+              Please check the spellings above. To change one, remove the item and add it again from the product page.
+            </p>
+          )}
 
           <div className="mt-4 flex items-center justify-between">
             <Link

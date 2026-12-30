@@ -22,6 +22,8 @@ import { formatQty } from "@/lib/quantity";
 import { formatPrice, cn, embeddedGst } from "@/lib/utils";
 import type { CartItem, Address, OrderPreview } from "@/types";
 import type { PaymentMethod } from "./PaymentStep";
+import { PersonalisationDetails } from "@/features/cart/PersonalisationDetails";
+import { personalisationEntries } from "@/lib/templateFields";
 import { STEP_HEADING_ID } from "./stepHeading";
 import { SHIPPING_THRESHOLD, amountToFreeShipping } from "@/lib/constants/shipping";
 import { computeReviewPricing } from "./reviewPricing";
@@ -436,6 +438,7 @@ export function ReviewStep({
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
+                <PersonalisationDetails data={item.config.templateData} productSlug={item.product.slug} className="mt-1.5" />
               </div>
               <div className="text-right shrink-0">
                 <p className="font-semibold text-sm">{formatPrice(item.totalPrice)}</p>
@@ -449,6 +452,13 @@ export function ReviewStep({
           ))}
         </div>
       </div>
+
+      {items.some((i) => personalisationEntries(i.config.templateData).length > 0) && (
+        <p className="text-xs text-muted-foreground">
+          Please check the spellings above. To change one, remove the item in your{" "}
+          <Link href={ROUTES.cart} className="text-primary underline">cart</Link> and add it again from the product page.
+        </p>
+      )}
 
       {/* Address + Payment */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

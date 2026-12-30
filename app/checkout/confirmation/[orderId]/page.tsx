@@ -17,6 +17,7 @@ import { formatPrice, cn } from "@/lib/utils";
 import { formatOrderQuantity } from "@/lib/quantity";
 import { orderLinePrice } from "@/features/cart/savings";
 import { getOrderById, downloadReceipt } from "@/lib/api";
+import { PersonalisationDetails } from "@/features/cart/PersonalisationDetails";
 import { AddEmailPrompt } from "@/features/account/AddEmailPrompt";
 import { WhatsAppOptInCard } from "@/features/checkout/WhatsAppOptInCard";
 import { useAuthStore } from "@/features/auth/store";
@@ -172,6 +173,7 @@ export default function OrderConfirmationPage() {
                       <p className="text-xs text-muted-foreground">
                         {formatOrderQuantity(item.quantity, item.packSize, item.unitLabel)} · {item.turnaroundLabel}
                       </p>
+                      <PersonalisationDetails data={item.templateData} productSlug={item.productSlug} className="mt-1" />
                     </div>
                     <div className="text-right shrink-0">
                       <p className="font-semibold text-sm">{formatPrice(item.totalPrice)}</p>
