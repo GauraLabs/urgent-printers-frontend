@@ -19,7 +19,7 @@ interface SizeSpecGuideProps {
 
 function PopularTag() {
   return (
-    <span className="ml-1.5 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary uppercase tracking-wide align-middle">
+    <span className="ml-1.5 text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-primary/10 text-foreground uppercase tracking-wide align-middle">
       Popular
     </span>
   );
